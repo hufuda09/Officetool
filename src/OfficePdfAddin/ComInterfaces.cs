@@ -1,0 +1,35 @@
+using System;
+using System.Runtime.InteropServices;
+
+// Office COM interfaces declared locally so that no Office PIA / Extensibility.dll
+// is needed to build or to run. GUIDs are the official ones.
+namespace OfficePdfAddin
+{
+    [ComImport, Guid("B65AD801-ABAF-11D0-BB8B-00A0C90F2744"), InterfaceType(ComInterfaceType.InterfaceIsDual)]
+    public interface IDTExtensibility2
+    {
+        [DispId(1)]
+        void OnConnection([In, MarshalAs(UnmanagedType.IDispatch)] object Application, [In] int ConnectMode,
+                          [In, MarshalAs(UnmanagedType.IDispatch)] object AddInInst, [In] ref Array custom);
+        [DispId(2)] void OnDisconnection([In] int RemoveMode, [In] ref Array custom);
+        [DispId(3)] void OnAddInsUpdate([In] ref Array custom);
+        [DispId(4)] void OnStartupComplete([In] ref Array custom);
+        [DispId(5)] void OnBeginShutdown([In] ref Array custom);
+    }
+
+    [ComImport, Guid("000C0396-0000-0000-C000-000000000046"), InterfaceType(ComInterfaceType.InterfaceIsDual)]
+    public interface IRibbonExtensibility
+    {
+        [DispId(1)]
+        [return: MarshalAs(UnmanagedType.BStr)]
+        string GetCustomUI([In, MarshalAs(UnmanagedType.BStr)] string RibbonID);
+    }
+
+    [ComImport, Guid("000C0395-0000-0000-C000-000000000046"), InterfaceType(ComInterfaceType.InterfaceIsDual)]
+    public interface IRibbonControl
+    {
+        [DispId(1)] string Id { [return: MarshalAs(UnmanagedType.BStr)] get; }
+        [DispId(2)] object Context { [return: MarshalAs(UnmanagedType.IDispatch)] get; }
+        [DispId(3)] string Tag { [return: MarshalAs(UnmanagedType.BStr)] get; }
+    }
+}

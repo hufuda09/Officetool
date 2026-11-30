@@ -10,11 +10,11 @@ namespace OfficePdfAddin
     {
         [DispId(1)]
         void OnConnection([In, MarshalAs(UnmanagedType.IDispatch)] object Application, [In] int ConnectMode,
-                          [In, MarshalAs(UnmanagedType.IDispatch)] object AddInInst, [In] ref Array custom);
-        [DispId(2)] void OnDisconnection([In] int RemoveMode, [In] ref Array custom);
-        [DispId(3)] void OnAddInsUpdate([In] ref Array custom);
-        [DispId(4)] void OnStartupComplete([In] ref Array custom);
-        [DispId(5)] void OnBeginShutdown([In] ref Array custom);
+                          [In, MarshalAs(UnmanagedType.IDispatch)] object AddInInst, [In, MarshalAs(UnmanagedType.SafeArray, SafeArraySubType = VarEnum.VT_VARIANT)] ref Array custom);
+        [DispId(2)] void OnDisconnection([In] int RemoveMode, [In, MarshalAs(UnmanagedType.SafeArray, SafeArraySubType = VarEnum.VT_VARIANT)] ref Array custom);
+        [DispId(3)] void OnAddInsUpdate([In, MarshalAs(UnmanagedType.SafeArray, SafeArraySubType = VarEnum.VT_VARIANT)] ref Array custom);
+        [DispId(4)] void OnStartupComplete([In, MarshalAs(UnmanagedType.SafeArray, SafeArraySubType = VarEnum.VT_VARIANT)] ref Array custom);
+        [DispId(5)] void OnBeginShutdown([In, MarshalAs(UnmanagedType.SafeArray, SafeArraySubType = VarEnum.VT_VARIANT)] ref Array custom);
     }
 
     [ComImport, Guid("000C0396-0000-0000-C000-000000000046"), InterfaceType(ComInterfaceType.InterfaceIsDual)]

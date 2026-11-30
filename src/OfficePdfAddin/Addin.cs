@@ -21,6 +21,11 @@ namespace OfficePdfAddin
 
         private const string Caption = "Office to PDF";
 
+        public Addin()
+        {
+            Log.Write("Addin created, CLR " + Environment.Version + ", " + typeof(Addin).Assembly.Location);
+        }
+
         // ---------- IDTExtensibility2 ----------
         public void OnConnection(object Application, int ConnectMode, object AddInInst, ref Array custom)
         {
@@ -29,10 +34,12 @@ namespace OfficePdfAddin
             try { name = (string)_app.Name; } catch { }
             _isWord = name.IndexOf("Word", StringComparison.OrdinalIgnoreCase) >= 0;
             _isExcel = name.IndexOf("Excel", StringComparison.OrdinalIgnoreCase) >= 0;
+            Log.Write("OnConnection host=" + name + " mode=" + ConnectMode);
         }
 
         public void OnDisconnection(int RemoveMode, ref Array custom)
         {
+            Log.Write("OnDisconnection mode=" + RemoveMode);
             if (_app != null)
             {
                 try { Marshal.ReleaseComObject((object)_app); } catch { }
@@ -49,6 +56,7 @@ namespace OfficePdfAddin
         // ---------- IRibbonExtensibility ----------
         public string GetCustomUI(string RibbonID)
         {
+            Log.Write("GetCustomUI " + RibbonID);
             if (RibbonID == "Microsoft.Word.Document")
                 return Ribbon(
                     Button("pdfQuick", "Xuất PDF", "Lưu file PDF cùng thư mục, cùng tên với tài liệu.", true) +
@@ -216,6 +224,7 @@ namespace OfficePdfAddin
 
         private void ShowError(Exception ex)
         {
+            Log.Write("Export error: " + ex);
             Cursor.Current = Cursors.Default;
             MessageBox.Show(Owner(), "Không xuất được PDF.\n\n" + ex.Message, Caption,
                 MessageBoxButtons.OK, MessageBoxIcon.Warning);

@@ -94,13 +94,13 @@ namespace OfficeToPdf
                     if (WaitForMore(1200)) continue;
                     if (accepting)
                     {
-                        _stopAccepting();
+                        UI(_stopAccepting); // mutex must be released on the thread that owns it
                         accepting = false;
                         continue; // one last check for files received while stopping
                     }
                     break;
                 }
-                if (accepting) _stopAccepting();
+                if (accepting) UI(_stopAccepting);
             }
             catch (Exception ex)
             {

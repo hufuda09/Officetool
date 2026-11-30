@@ -41,7 +41,7 @@ namespace OfficeToPdf
             using (var mutex = new Mutex(false, MutexName))
             {
                 bool owner = false;
-                var deadline = DateTime.UtcNow.AddSeconds(30);
+                var deadline = DateTime.UtcNow.AddSeconds(8);
                 while (!owner)
                 {
                     try { owner = mutex.WaitOne(0); }

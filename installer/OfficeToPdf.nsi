@@ -8,7 +8,7 @@ RequestExecutionLevel user
 
 !define APPNAME   "Office to PDF"
 !ifndef VERSION
-  !define VERSION "1.0.0"
+  !define VERSION "1.0.1"
 !endif
 !define CLSID     "{CCE93035-63DF-4C6E-AA2E-695D0944A668}"
 !define PROGID    "OfficeToPdf.Addin"
@@ -147,6 +147,8 @@ FunctionEnd
 
 Section "Install"
   !insertmacro CloseOfficeApps
+  nsExec::Exec 'taskkill /IM OfficeToPdf.exe /F'
+  Pop $0
   SetOutPath "$INSTDIR"
   File "..\build\OfficeToPdf\OfficeToPdf.exe"
   File "..\build\OfficeToPdf\OfficeToPdf.exe.config"

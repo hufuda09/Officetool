@@ -39,11 +39,13 @@ namespace OfficeToPdf
             }
 
             string ext = Path.GetExtension(file).ToLowerInvariant();
+            DateTime started = DateTime.Now.AddSeconds(-2);
             try
             {
                 if (WordExtensions.Contains(ext)) ConvertWord(file, pdf);
                 else ConvertExcel(file, pdf);
             }
+            catch (Exception ex) when (PdfWritten(pdf, started)) { GC.KeepAlive(ex); /* PDF is done; error came from cleanup */ }
             catch (COMException ex) { throw new Exception(Friendly(ex), ex); }
             catch (Microsoft.CSharp.RuntimeBinder.RuntimeBinderException ex) { throw new Exception(ex.Message, ex); }
 
@@ -77,8 +79,8 @@ namespace OfficeToPdf
             }
             finally
             {
-                if (doc != null) { try { doc.Close(SaveChanges: 0); } catch { } Release(doc); }
-                Release(docs);
+                if (doc != null) { try { doc.Close(SaveChanges: 0); } catch { } Release((object)doc); }
+                Release((object)docs);
             }
         }
 
@@ -106,8 +108,8 @@ namespace OfficeToPdf
             }
             finally
             {
-                if (wb != null) { try { wb.Close(SaveChanges: false); } catch { } Release(wb); }
-                Release(books);
+                if (wb != null) { try { wb.Close(SaveChanges: false); } catch { } Release((object)wb); }
+                Release((object)books);
             }
         }
 
@@ -116,6 +118,12 @@ namespace OfficeToPdf
             var t = Type.GetTypeFromProgID(progId);
             if (t == null) throw new Exception("Máy chưa cài " + displayName + ".");
             return Activator.CreateInstance(t);
+        }
+
+        private static bool PdfWritten(string pdf, DateTime since)
+        {
+            try { var fi = new FileInfo(pdf); return fi.Exists && fi.Length > 0 && fi.LastWriteTime >= since; }
+            catch { return false; }
         }
 
         private static string Friendly(COMException ex)
@@ -129,9 +137,11 @@ namespace OfficeToPdf
 
         private static void TrySet(Action a) { try { a(); } catch { } }
 
+        // Always called with a static 'object' argument: passing a 'dynamic' here would make the
+        // runtime binder query the (already closed) COM object and fail with RPC_E_INVALID_OBJECT.
         private static void Release(object o)
         {
-            if (o != null && Marshal.IsComObject(o)) { try { Marshal.FinalReleaseComObject(o); } catch { } }
+            try { if (o != null && Marshal.IsComObject(o)) Marshal.FinalReleaseComObject(o); } catch { }
         }
 
         public void Dispose()
@@ -139,12 +149,12 @@ namespace OfficeToPdf
             if (_word != null)
             {
                 try { _word.Quit(SaveChanges: 0); } catch { }
-                Release(_word); _word = null;
+                Release((object)_word); _word = null;
             }
             if (_excel != null)
             {
                 try { _excel.Quit(); } catch { }
-                Release(_excel); _excel = null;
+                Release((object)_excel); _excel = null;
             }
             GC.Collect();
             GC.WaitForPendingFinalizers();

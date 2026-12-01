@@ -8,7 +8,7 @@ RequestExecutionLevel user
 
 !define APPNAME   "Office to PDF"
 !ifndef VERSION
-  !define VERSION "1.2.0"
+  !define VERSION "1.3.0"
 !endif
 !define CLSID     "{CCE93035-63DF-4C6E-AA2E-695D0944A668}"
 !define PROGID    "OfficeToPdf.Addin"
@@ -35,7 +35,7 @@ VIAddVersionKey "LegalCopyright" "MIT"
 !define MUI_ICON   "..\assets\app.ico"
 !define MUI_UNICON "..\assets\app.ico"
 !define MUI_ABORTWARNING
-!define MUI_WELCOMEPAGE_TEXT "Bộ cài sẽ thêm:$\r$\n$\r$\n• Nhóm nút 'PDF nhanh' vào tab Home của Word và Excel$\r$\n• Mục '${MENUTEXT}' khi chuột phải vào file Word/Excel (chọn được nhiều file)$\r$\n• Mục chuyển cả thư mục sang PDF$\r$\n• Mục '${COMBINETEXT}': gộp nhiều file PDF/Word/Excel thành 1 file PDF$\r$\n• Mục '${PRINTTEXT}': in nhiều file PDF/Word/Excel theo thứ tự, chọn máy in, số bản, in 2 mặt$\r$\n$\r$\nCần Microsoft Office 2010 trở lên. Không cần quyền Administrator."
+!define MUI_WELCOMEPAGE_TEXT "Bộ cài sẽ thêm:$\r$\n$\r$\n• Nhóm nút 'PDF nhanh' vào tab Home của Word và Excel$\r$\n• Mục '${MENUTEXT}' khi chuột phải vào file Word/Excel (chọn được nhiều file)$\r$\n• Mục chuyển cả thư mục sang PDF$\r$\n• Mục '${COMBINETEXT}': gộp nhiều file PDF/Word/Excel thành 1 file PDF$\r$\n• Mục '${PRINTTEXT}': in nhiều file PDF/Word/Excel theo thứ tự, chọn máy in, khổ giấy, tỉ lệ, số bản, in 2 mặt$\r$\n$\r$\nCần Microsoft Office 2010 trở lên. Không cần quyền Administrator."
 !define MUI_FINISHPAGE_TEXT "Đã cài xong.$\r$\n$\r$\nMở lại Word/Excel để thấy nhóm 'PDF nhanh' ở tab Home.$\r$\nTrên Windows 11, mục '${MENUTEXT}' nằm trong 'Show more options' (hoặc giữ Shift khi chuột phải)."
 
 !insertmacro MUI_PAGE_WELCOME

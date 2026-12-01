@@ -17,12 +17,16 @@ namespace OfficeToPdf
     /// </summary>
     internal static class PdfPrinter
     {
+        public enum PaperChoice { Auto = 0, A4 = 1, A3 = 2 }
+
         private const int MaxDpi = 300;
         private const double MaxPixels = 36e6; // keeps huge drawings (A0/A1) within memory
 
         /// <summary>Prints all pages; returns the page count. progress(pageIndex, pageCount).</summary>
+        /// <param name="paperChoice">Auto = printer paper matching each PDF page (else printer default); A4/A3 = force that paper.</param>
+        /// <param name="fit">true = scale each page to the printable area; false = actual size (100%), centred.</param>
         public static int Print(string pdfPath, string jobName, PrinterSettings settings, bool grayscale,
-                                Action<int, int> progress)
+                                PaperChoice paperChoice, bool fit, Action<int, int> progress)
         {
             StorageFile file = StorageFile.GetFileFromPathAsync(Path.GetFullPath(pdfPath)).AsTask().GetAwaiter().GetResult();
             PdfDocument doc;
@@ -48,7 +52,9 @@ namespace OfficeToPdf
                     {
                         // Page size in 1/100 inch (Windows.Data.Pdf reports DIPs = 1/96 inch).
                         double w = page.Size.Width / 96.0 * 100, h = page.Size.Height / 96.0 * 100;
-                        var paper = MatchPaper(pd.PrinterSettings, w, h);
+                        var paper = paperChoice == PaperChoice.Auto
+                            ? MatchPaper(pd.PrinterSettings, w, h)
+                            : FindPaper(pd.PrinterSettings, paperChoice);
                         if (paper != null) e.PageSettings.PaperSize = paper;
                         e.PageSettings.Landscape = w > h;
                         e.PageSettings.Color = pd.DefaultPageSettings.Color;
@@ -58,7 +64,7 @@ namespace OfficeToPdf
                 {
                     progress?.Invoke(index, count);
                     using (var page = doc.GetPage((uint)index))
-                        DrawPage(page, e);
+                        DrawPage(page, e, fit);
                     index++;
                     e.HasMorePages = index < count;
                 };
@@ -66,6 +72,22 @@ namespace OfficeToPdf
             }
             return count;
         }
+
+        public static PaperSize FindPaper(PrinterSettings ps, PaperChoice choice)
+        {
+            var kind = choice == PaperChoice.A3 ? PaperKind.A3 : PaperKind.A4;
+            try
+            {
+                var list = ps.PaperSizes.Cast<PaperSize>().ToList();
+                return list.FirstOrDefault(p => p.Kind == kind)
+                    // some drivers report A3/A4 as custom sizes: match by dimensions (1/100 inch)
+                    ?? list.FirstOrDefault(p => Near(Math.Max(p.Width, p.Height), kind == PaperKind.A3 ? 1654 : 1169) &&
+                                                Near(Math.Min(p.Width, p.Height), kind == PaperKind.A3 ? 1169 : 827));
+            }
+            catch { return null; }
+        }
+
+        private static bool Near(int a, int b) => Math.Abs(a - b) <= b * 0.02;
 
         /// <summary>Picks the printer paper matching the PDF page (e.g. A3 drawing on an A3 printer).</summary>
         private static PaperSize MatchPaper(PrinterSettings ps, double w, double h)
@@ -83,7 +105,7 @@ namespace OfficeToPdf
             catch { return null; }
         }
 
-        private static void DrawPage(PdfPage page, PrintPageEventArgs e)
+        private static void DrawPage(PdfPage page, PrintPageEventArgs e, bool fit)
         {
             var g = e.Graphics;
             g.PageUnit = GraphicsUnit.Display; // 1/100 inch for printers
@@ -94,9 +116,12 @@ namespace OfficeToPdf
             if (areaW <= 0 || areaH <= 0) { areaW = e.PageBounds.Width; areaH = e.PageBounds.Height; hx = hy = 0; }
 
             double pw = page.Size.Width / 96.0 * 100, ph = page.Size.Height / 96.0 * 100;
-            double scale = Math.Min(areaW / pw, areaH / ph);
+            double scale = fit ? Math.Min(areaW / pw, areaH / ph) : 1.0;
             float drawW = (float)(pw * scale), drawH = (float)(ph * scale);
-            float x = (areaW - drawW) / 2, y = (areaH - drawH) / 2;
+            // Fit: centre in the printable area. None: actual size, centred on the physical sheet
+            // (anything beyond the paper or the printer's hard margins is cut off).
+            float x = fit ? (areaW - drawW) / 2 : (e.PageBounds.Width - drawW) / 2 - hx;
+            float y = fit ? (areaH - drawH) / 2 : (e.PageBounds.Height - drawH) / 2 - hy;
 
             int dpi = MaxDpi;
             int resX = e.PageSettings.PrinterResolution?.X ?? 0;

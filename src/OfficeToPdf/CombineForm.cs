@@ -45,6 +45,9 @@ namespace OfficeToPdf
         private readonly NumericUpDown _copies = new NumericUpDown();
         private readonly Label _copiesLabel = new Label(), _duplexLabel = new Label();
         private PrinterSettings _ps = new PrinterSettings();
+        private readonly ComboBox _paper = new ComboBox();
+        private readonly Label _paperLabel = new Label(), _scaleLabel = new Label();
+        private readonly RadioButton _scaleNone = new RadioButton(), _scaleFit = new RadioButton();
 
         public CombineForm(WorkQueue queue, Action stopAccepting, bool printMode = false)
         {
@@ -133,7 +136,14 @@ namespace OfficeToPdf
 
             Controls.AddRange(new Control[] { _hint, _list, _up, _down, _add, _remove, _sort, _outLabel, _output,
                 _browse, _open, _status, _bar, _combine, _cancel });
-            if (_printMode) Controls.AddRange(new Control[] { _printer, _copiesLabel, _copies, _duplexLabel, _duplex });
+            if (_printMode)
+            {
+                Controls.AddRange(new Control[] { _printer, _copiesLabel, _copies, _duplexLabel, _duplex,
+                    _paperLabel, _paper, _scaleLabel, _scaleNone, _scaleFit });
+                // Give the list back the room taken by the extra option row.
+                MinimumSize = new Size(560, 414);
+                ClientSize = new Size(ClientSize.Width, ClientSize.Height + 34);
+            }
 
             KeyDown += OnKeyDown;
             FormClosing += (s, e) => { if (_busy) e.Cancel = true; };
@@ -285,7 +295,7 @@ namespace OfficeToPdf
             _up.Enabled = _down.Enabled = _remove.Enabled = any && !_busy;
             _combine.Enabled = _list.Items.Count >= 1 && !_busy;
             _add.Enabled = _sort.Enabled = _browse.Enabled = _output.Enabled = !_busy;
-            _printer.Enabled = _copies.Enabled = _open.Enabled = !_busy;
+            _printer.Enabled = _copies.Enabled = _open.Enabled = _paper.Enabled = _scaleNone.Enabled = _scaleFit.Enabled = !_busy;
             _duplex.Enabled = !_busy && CanDuplex();
             _status.Text = _busy ? _status.Text : $"{_list.Items.Count} file";
         }
@@ -465,6 +475,26 @@ namespace OfficeToPdf
             _open.Checked = false;
             _open.SetBounds(320, 394, 160, 24);
 
+            // Extra row: paper size + scaling (list is shortened to make room).
+            _list.Height -= 34;
+            _paperLabel.Text = "Khổ giấy:";
+            _paperLabel.SetBounds(12, 328, 70, 24);
+            _paperLabel.TextAlign = ContentAlignment.MiddleLeft;
+            _paper.SetBounds(84, 328, 200, 24);
+            _paper.DropDownStyle = ComboBoxStyle.DropDownList;
+            _paper.Items.AddRange(new object[] { "Tự động (theo trang PDF)", "A4", "A3" });
+            _paper.SelectedIndex = 0;
+            _scaleLabel.Text = "Tỉ lệ:";
+            _scaleLabel.SetBounds(300, 328, 40, 24);
+            _scaleLabel.TextAlign = ContentAlignment.MiddleLeft;
+            _scaleNone.Text = "None (giữ nguyên 100%)";
+            _scaleNone.SetBounds(342, 328, 170, 24);
+            _scaleFit.Text = "Fit to printer margins";
+            _scaleFit.SetBounds(514, 328, 170, 24);
+            _scaleFit.Checked = true;
+            foreach (Control c in new Control[] { _paperLabel, _paper, _scaleLabel, _scaleNone, _scaleFit })
+                c.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
+
             _bar.Visible = false;
             _status.SetBounds(12, 432, 470, 20);
             SyncFromSettings(true);
@@ -520,17 +550,25 @@ namespace OfficeToPdf
             var files = Paths();
             var settings = (PrinterSettings)_ps.Clone();
             bool gray = _open.Checked;
+            var paper = (PdfPrinter.PaperChoice)_paper.SelectedIndex;
+            bool fit = _scaleFit.Checked;
+            if (paper != PdfPrinter.PaperChoice.Auto && PdfPrinter.FindPaper(settings, paper) == null)
+            {
+                MessageBox.Show(this, $"Máy in \"{settings.PrinterName}\" không có khổ {paper}. Anh chọn máy in khác hoặc chọn khổ Tự động.",
+                    Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
             _busy = true;
             UpdateButtons();
             _list.Enabled = false;
             _status.Text = "Đang chuẩn bị...";
 
-            var worker = new Thread(() => PrintAll(files, settings, gray)) { IsBackground = true, Name = "print" };
+            var worker = new Thread(() => PrintAll(files, settings, gray, paper, fit)) { IsBackground = true, Name = "print" };
             worker.SetApartmentState(ApartmentState.STA);
             worker.Start();
         }
 
-        private void PrintAll(List<string> files, PrinterSettings settings, bool gray)
+        private void PrintAll(List<string> files, PrinterSettings settings, bool gray, PdfPrinter.PaperChoice paper, bool fit)
         {
             string temp = Path.Combine(Path.GetTempPath(), "OfficeToPdf_" + Guid.NewGuid().ToString("N"));
             Converter conv = null;
@@ -560,7 +598,7 @@ namespace OfficeToPdf
                         {
                             try
                             {
-                                pages = PdfPrinter.Print(pdf, name, settings, gray,
+                                pages = PdfPrinter.Print(pdf, name, settings, gray, paper, fit,
                                     (p, c) => UI(() => _status.Text = $"({n}/{files.Count}) Đang in {name}: trang {p + 1}/{c}"));
                             }
                             catch (Exception ex) { err = ex; }

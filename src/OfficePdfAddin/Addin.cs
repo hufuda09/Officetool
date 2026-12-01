@@ -60,12 +60,14 @@ namespace OfficePdfAddin
             if (RibbonID == "Microsoft.Word.Document")
                 return Ribbon(
                     Button("pdfQuick", "Xuất PDF", "Lưu file PDF cùng thư mục, cùng tên với tài liệu.", true) +
-                    Button("pdfSaveAs", "Lưu PDF ở...", "Chọn nơi lưu file PDF.", false));
+                    Button("pdfSaveAs", "Lưu PDF ở...", "Chọn nơi lưu file PDF.", false) +
+                    HelpButton());
             if (RibbonID == "Microsoft.Excel.Workbook")
                 return Ribbon(
                     Button("pdfQuick", "PDF cả file", "Xuất toàn bộ các sheet thành 1 file PDF, lưu cạnh file Excel.", true) +
                     Button("pdfSheet", "PDF sheet này", "Chỉ xuất sheet đang mở thành PDF.", false) +
-                    Button("pdfSaveAs", "Lưu PDF ở...", "Xuất toàn bộ file và chọn nơi lưu PDF.", false));
+                    Button("pdfSaveAs", "Lưu PDF ở...", "Xuất toàn bộ file và chọn nơi lưu PDF.", false) +
+                    HelpButton());
             return null;
         }
 
@@ -79,12 +81,23 @@ namespace OfficePdfAddin
             $"<button id=\"{id}\" label=\"{label}\" screentip=\"{label}\" supertip=\"{tip}\" " +
             $"size=\"{(large ? "large" : "normal")}\" imageMso=\"FileSaveAsPdfOrXps\" onAction=\"OnPdfButton\"/>";
 
+        private static string HelpButton() =>
+            "<button id=\"pdfHelp\" label=\"Hướng dẫn\" screentip=\"Giới thiệu &amp; Hướng dẫn\" " +
+            "supertip=\"Xem hướng dẫn các chức năng: xuất PDF, Convert/Combine/Print PDF khi chuột phải.\" " +
+            "size=\"normal\" imageMso=\"Help\" onAction=\"OnPdfButton\"/>";
+
         // ---------- Ribbon callback ----------
         public void OnPdfButton(IRibbonControl control)
         {
             try
             {
                 string id = control.Id;
+                if (id == "pdfHelp")
+                {
+                    string exe = Path.Combine(Path.GetDirectoryName(typeof(Addin).Assembly.Location), "OfficeToPdf.exe");
+                    Process.Start(new ProcessStartInfo(exe, "--help") { UseShellExecute = true });
+                    return;
+                }
                 if (_isWord) ExportWord(id == "pdfSaveAs");
                 else if (_isExcel) ExportExcel(sheetOnly: id == "pdfSheet", askPath: id == "pdfSaveAs");
             }

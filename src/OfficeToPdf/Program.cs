@@ -30,7 +30,15 @@ namespace OfficeToPdf
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
 
-            if (args.Length > 0 && args[0].Equals("--combine", StringComparison.OrdinalIgnoreCase))
+            // No arguments (Start menu) or --help: show the introduction / guide window.
+            if (args.Length == 0 || args[0].Equals("--help", StringComparison.OrdinalIgnoreCase))
+            {
+                Application.Run(new HelpForm());
+                return 0;
+            }
+            bool pick = args[0].Equals("--pick", StringComparison.OrdinalIgnoreCase);
+            if (pick) args = new string[0];
+            else if (args.Length > 0 && args[0].Equals("--combine", StringComparison.OrdinalIgnoreCase))
             {
                 _combine = true;
                 Id += "_combine";
@@ -47,7 +55,7 @@ namespace OfficeToPdf
 
             if (files.Count == 0)
             {
-                if (args.Length > 0)
+                if (args.Length > 0 || (!pick && !_combine && !_print))
                 {
                     MessageBox.Show(_combine || _print ? "Không tìm thấy file PDF/Word/Excel nào." : "Không tìm thấy file Word/Excel nào để chuyển.", ProgressForm.Caption,
                         MessageBoxButtons.OK, MessageBoxIcon.Information);

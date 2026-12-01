@@ -8,7 +8,7 @@ RequestExecutionLevel user
 
 !define APPNAME   "Office to PDF"
 !ifndef VERSION
-  !define VERSION "1.3.0"
+  !define VERSION "1.4.0"
 !endif
 !define CLSID     "{CCE93035-63DF-4C6E-AA2E-695D0944A668}"
 !define PROGID    "OfficeToPdf.Addin"
@@ -40,6 +40,9 @@ VIAddVersionKey "LegalCopyright" "MIT"
 
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_INSTFILES
+!define MUI_FINISHPAGE_RUN "$INSTDIR\OfficeToPdf.exe"
+!define MUI_FINISHPAGE_RUN_TEXT "Xem Giới thiệu & Hướng dẫn"
+!define MUI_FINISHPAGE_RUN_PARAMETERS "--help"
 !insertmacro MUI_PAGE_FINISH
 !insertmacro MUI_UNPAGE_CONFIRM
 !insertmacro MUI_UNPAGE_INSTFILES
@@ -187,7 +190,7 @@ Section "Install"
   ${EndIf}
 
   ; ----- Start menu + uninstall entry -----
-  CreateShortcut "$SMPROGRAMS\${APPNAME}.lnk" "$INSTDIR\OfficeToPdf.exe"
+  CreateShortcut "$SMPROGRAMS\${APPNAME}.lnk" "$INSTDIR\OfficeToPdf.exe" "" "$INSTDIR\OfficeToPdf.exe" 0 SW_SHOWNORMAL "" "Giới thiệu, hướng dẫn và các chức năng"
   CreateShortcut "$SMPROGRAMS\Combine PDF.lnk" "$INSTDIR\OfficeToPdf.exe" "--combine"
   CreateShortcut "$SMPROGRAMS\Print PDF.lnk" "$INSTDIR\OfficeToPdf.exe" "--print"
   WriteRegStr   HKCU "${UNINSTKEY}" "DisplayName" "${APPNAME}"

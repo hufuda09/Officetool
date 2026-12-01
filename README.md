@@ -46,4 +46,4 @@ dotnet build src/OfficeToPdf/OfficeToPdf.csproj -c Release -o build/OfficeToPdf
 dotnet build src/OfficePdfAddin/OfficePdfAddin.csproj -c Release -o build/OfficePdfAddin
 makensis installer/OfficeToPdf.nsi        # tạo dist/OfficeToPdf-Setup-1.2.0.exe
 ```
-Hoặc đẩy lên GitHub: workflow `.github/workflows/build.yml` tự build và đính bộ cài vào Release khi tạo tag `v*`.
+Trên GitHub: workflow `.github/workflows/build.yml` tự build mỗi lần đẩy code (tải bộ cài ở tab Actions → Artifacts) và tạo Release khi đẩy tag `vX.Y.Z`.

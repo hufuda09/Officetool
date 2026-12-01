@@ -17,12 +17,12 @@ namespace OfficeToPdf
         private static string Id = "OfficeToPdf_" + Environment.UserName.GetHashCode().ToString("X8");
         private static string MutexName => @"Local\" + Id;
         private static string PipeName => Id;
-        private static bool _combine;
+        private static bool _combine, _print;
 
         /// <summary>Files accepted in the current mode (combine also takes PDFs).</summary>
         internal static bool Accept(string path) =>
             Converter.IsSupported(path) ||
-            (_combine && Path.GetExtension(path).Equals(".pdf", StringComparison.OrdinalIgnoreCase));
+            ((_combine || _print) && Path.GetExtension(path).Equals(".pdf", StringComparison.OrdinalIgnoreCase));
 
         [STAThread]
         private static int Main(string[] args)
@@ -36,6 +36,12 @@ namespace OfficeToPdf
                 Id += "_combine";
                 args = args.Skip(1).ToArray();
             }
+            else if (args.Length > 0 && args[0].Equals("--print", StringComparison.OrdinalIgnoreCase))
+            {
+                _print = true;
+                Id += "_print";
+                args = args.Skip(1).ToArray();
+            }
 
             List<string> files = ExpandArgs(args);
 
@@ -43,7 +49,7 @@ namespace OfficeToPdf
             {
                 if (args.Length > 0)
                 {
-                    MessageBox.Show(_combine ? "Không tìm thấy file PDF/Word/Excel nào để gộp." : "Không tìm thấy file Word/Excel nào để chuyển.", ProgressForm.Caption,
+                    MessageBox.Show(_combine || _print ? "Không tìm thấy file PDF/Word/Excel nào." : "Không tìm thấy file Word/Excel nào để chuyển.", ProgressForm.Caption,
                         MessageBoxButtons.OK, MessageBoxIcon.Information);
                     return 1;
                 }
@@ -77,9 +83,9 @@ namespace OfficeToPdf
                     if (owner) { try { mutex.ReleaseMutex(); } catch { } owner = false; }
                 };
 
-                if (_combine)
+                if (_combine || _print)
                 {
-                    Application.Run(new CombineForm(queue, stopAccepting));
+                    Application.Run(new CombineForm(queue, stopAccepting, _print));
                     stopAccepting();
                     return 0;
                 }
@@ -114,7 +120,7 @@ namespace OfficeToPdf
             {
                 dlg.Title = "Chọn file Word/Excel cần chuyển sang PDF";
                 dlg.Multiselect = true;
-                dlg.Filter = (_combine ? "PDF, Word và Excel|*.pdf;" : "Word và Excel|") + string.Join(";", Converter.AllExtensions.Select(e => "*" + e)) +
+                dlg.Filter = (_combine || _print ? "PDF, Word và Excel|*.pdf;" : "Word và Excel|") + string.Join(";", Converter.AllExtensions.Select(e => "*" + e)) +
                              "|Tất cả file|*.*";
                 return dlg.ShowDialog() == DialogResult.OK ? ExpandArgs(dlg.FileNames) : new List<string>();
             }

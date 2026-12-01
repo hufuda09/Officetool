@@ -9,11 +9,16 @@ Công cụ chuyển Word/Excel sang PDF nhanh cho Windows, dùng chính Microsof
 2. **Chuột phải file** `.doc .docx .docm .dotx .rtf .odt .xls .xlsx .xlsm .xlsb .ods` → **Convert to PDF**.
    Chọn nhiều file cùng lúc được; tất cả được chuyển bằng một phiên Word/Excel chạy ngầm. File PDF lưu cạnh file gốc, cùng tên (ghi đè nếu đã có).
 3. **Chuột phải thư mục** → **Convert Word/Excel in folder to PDF** (chuyển mọi file Word/Excel trong thư mục, không gồm thư mục con).
-4. Mở **Office to PDF** từ Start menu để chọn file bằng hộp thoại.
-5. Dòng lệnh: `OfficeToPdf.exe "a.docx" "b.xlsx" "D:\ThuMuc"`.
+4. **Gộp PDF**: chọn nhiều file PDF (có thể lẫn Word/Excel) → chuột phải → **Combine PDF**. Cửa sổ hiện danh sách file (mặc định xếp theo tên như Explorer):
+   - Kéo thả từng dòng (hoặc nhiều dòng) lên/xuống để đổi thứ tự, hoặc dùng nút **▲ Lên / ▼ Xuống** (Ctrl+↑/↓).
+   - Kéo thêm file từ Explorer vào danh sách, hoặc bấm **Thêm file...**; phím Delete để bỏ file.
+   - Chọn tên file lưu (mặc định `Combined.pdf` cạnh file đầu tiên) rồi bấm **Gộp PDF**. File Word/Excel được tự chuyển sang PDF trước khi gộp; mỗi file gốc thành một bookmark trong PDF kết quả.
+   - Cũng mở được từ Start menu: **Combine PDF**.
+5. Mở **Office to PDF** từ Start menu để chọn file bằng hộp thoại.
+6. Dòng lệnh: `OfficeToPdf.exe "a.docx" "b.xlsx" "D:\ThuMuc"`, gộp: `OfficeToPdf.exe --combine "a.pdf" "b.docx"`.
 
 ## Cài đặt
-Chạy `OfficeToPdf-Setup-1.0.2.exe`. Không cần quyền Administrator, cài vào `%LOCALAPPDATA%\Programs\OfficeToPdf`.
+Chạy `OfficeToPdf-Setup-1.1.0.exe`. Không cần quyền Administrator, cài vào `%LOCALAPPDATA%\Programs\OfficeToPdf`.
 - Yêu cầu: Windows 10/11 (.NET Framework 4.8 có sẵn), Microsoft Office 2010 trở lên (32 hoặc 64-bit). WPS Office không được hỗ trợ.
 - Bộ cài chưa ký số nên Windows SmartScreen có thể cảnh báo: bấm **More info → Run anyway**.
 - Windows 11: mục **Convert to PDF** nằm trong **Show more options** (hoặc giữ **Shift** khi chuột phải).
@@ -24,7 +29,7 @@ Nếu không thấy nhóm **PDF nhanh**: trong Word/Excel vào *File → Options
 ## Cấu trúc mã nguồn
 | Thư mục | Nội dung |
 |---|---|
-| `src/OfficeToPdf` | Chương trình chuyển đổi (WinForms, .NET Framework 4.8), dùng Office Automation late-binding, gom nhiều file từ Explorer vào một tiến trình qua named pipe |
+| `src/OfficeToPdf` | Chương trình chuyển đổi và gộp PDF (PDFsharp, MIT) (WinForms, .NET Framework 4.8), dùng Office Automation late-binding, gom nhiều file từ Explorer vào một tiến trình qua named pipe |
 | `src/OfficePdfAddin` | COM add-in cho Word và Excel (Ribbon), không cần VSTO hay Office PIA |
 | `installer/OfficeToPdf.nsi` | Script bộ cài NSIS: đăng ký COM add-in cho người dùng hiện tại (HKCU), menu chuột phải, Start menu, gỡ cài đặt |
 | `assets/app.ico` | Biểu tượng |
@@ -34,6 +39,6 @@ Cần .NET SDK 6+ và NSIS 3 (Windows hoặc Linux đều được):
 ```
 dotnet build src/OfficeToPdf/OfficeToPdf.csproj -c Release -o build/OfficeToPdf
 dotnet build src/OfficePdfAddin/OfficePdfAddin.csproj -c Release -o build/OfficePdfAddin
-makensis installer/OfficeToPdf.nsi        # tạo dist/OfficeToPdf-Setup-1.0.2.exe
+makensis installer/OfficeToPdf.nsi        # tạo dist/OfficeToPdf-Setup-1.1.0.exe
 ```
 Hoặc đẩy lên GitHub: workflow `.github/workflows/build.yml` tự build và đính bộ cài vào Release khi tạo tag `v*`.

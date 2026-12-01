@@ -29,9 +29,10 @@ namespace OfficeToPdf
         public static string PdfPathFor(string file) => Path.ChangeExtension(file, ".pdf");
 
         /// <summary>Converts one file; returns the PDF path. Throws with a readable message on failure.</summary>
-        public string Convert(string file)
+        public string Convert(string file) => Convert(file, PdfPathFor(file));
+
+        public string Convert(string file, string pdf)
         {
-            string pdf = PdfPathFor(file);
             if (File.Exists(pdf))
             {
                 try { using (File.Open(pdf, FileMode.Open, FileAccess.ReadWrite, FileShare.None)) { } }

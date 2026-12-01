@@ -14,9 +14,15 @@ namespace OfficeToPdf
         // Explorer starts one process per selected file. The first process becomes the
         // "owner": it collects the paths sent by the others through a named pipe and
         // converts everything with a single Word / Excel instance.
-        private static readonly string Id = "OfficeToPdf_" + Environment.UserName.GetHashCode().ToString("X8");
-        private static readonly string MutexName = @"Local\" + Id;
-        private static readonly string PipeName = Id;
+        private static string Id = "OfficeToPdf_" + Environment.UserName.GetHashCode().ToString("X8");
+        private static string MutexName => @"Local\" + Id;
+        private static string PipeName => Id;
+        private static bool _combine;
+
+        /// <summary>Files accepted in the current mode (combine also takes PDFs).</summary>
+        internal static bool Accept(string path) =>
+            Converter.IsSupported(path) ||
+            (_combine && Path.GetExtension(path).Equals(".pdf", StringComparison.OrdinalIgnoreCase));
 
         [STAThread]
         private static int Main(string[] args)
@@ -24,13 +30,20 @@ namespace OfficeToPdf
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
 
+            if (args.Length > 0 && args[0].Equals("--combine", StringComparison.OrdinalIgnoreCase))
+            {
+                _combine = true;
+                Id += "_combine";
+                args = args.Skip(1).ToArray();
+            }
+
             List<string> files = ExpandArgs(args);
 
             if (files.Count == 0)
             {
                 if (args.Length > 0)
                 {
-                    MessageBox.Show("Không tìm thấy file Word/Excel nào để chuyển.", ProgressForm.Caption,
+                    MessageBox.Show(_combine ? "Không tìm thấy file PDF/Word/Excel nào để gộp." : "Không tìm thấy file Word/Excel nào để chuyển.", ProgressForm.Caption,
                         MessageBoxButtons.OK, MessageBoxIcon.Information);
                     return 1;
                 }
@@ -56,13 +69,22 @@ namespace OfficeToPdf
                 var server = new PipeServer(PipeName, queue);
                 server.Start();
 
-                var form = new ProgressForm(queue, () =>
+                Action stopAccepting = () =>
                 {
                     // Stop accepting new files before releasing ownership so that a late
                     // process either reaches us or becomes the next owner.
                     server.Stop();
                     if (owner) { try { mutex.ReleaseMutex(); } catch { } owner = false; }
-                });
+                };
+
+                if (_combine)
+                {
+                    Application.Run(new CombineForm(queue, stopAccepting));
+                    stopAccepting();
+                    return 0;
+                }
+
+                var form = new ProgressForm(queue, stopAccepting);
                 Application.Run(form);
                 if (owner) { try { mutex.ReleaseMutex(); } catch { } }
                 return form.FailedCount == 0 ? 0 : 2;
@@ -92,7 +114,7 @@ namespace OfficeToPdf
             {
                 dlg.Title = "Chọn file Word/Excel cần chuyển sang PDF";
                 dlg.Multiselect = true;
-                dlg.Filter = "Word và Excel|" + string.Join(";", Converter.AllExtensions.Select(e => "*" + e)) +
+                dlg.Filter = (_combine ? "PDF, Word và Excel|*.pdf;" : "Word và Excel|") + string.Join(";", Converter.AllExtensions.Select(e => "*" + e)) +
                              "|Tất cả file|*.*";
                 return dlg.ShowDialog() == DialogResult.OK ? ExpandArgs(dlg.FileNames) : new List<string>();
             }
@@ -109,8 +131,8 @@ namespace OfficeToPdf
                 try
                 {
                     if (Directory.Exists(a))
-                        result.AddRange(Directory.GetFiles(a).Where(Converter.IsSupported).OrderBy(f => f));
-                    else if (File.Exists(a) && Converter.IsSupported(a))
+                        result.AddRange(Directory.GetFiles(a).Where(Accept).OrderBy(f => f));
+                    else if (File.Exists(a) && Accept(a))
                         result.Add(Path.GetFullPath(a));
                 }
                 catch { }
@@ -125,6 +147,11 @@ namespace OfficeToPdf
         private readonly Queue<string> _items = new Queue<string>();
         private readonly HashSet<string> _seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         public int Total { get; private set; }
+
+        public List<string> TakeAll()
+        {
+            lock (_lock) { var l = _items.ToList(); _items.Clear(); return l; }
+        }
 
         public void AddRange(IEnumerable<string> files)
         {

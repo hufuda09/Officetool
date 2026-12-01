@@ -8,12 +8,13 @@ RequestExecutionLevel user
 
 !define APPNAME   "Office to PDF"
 !ifndef VERSION
-  !define VERSION "1.0.2"
+  !define VERSION "1.1.0"
 !endif
 !define CLSID     "{CCE93035-63DF-4C6E-AA2E-695D0944A668}"
 !define PROGID    "OfficeToPdf.Addin"
 !define ASSEMBLY  "OfficePdfAddin, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null"
 !define MENUTEXT  "Convert to PDF"
+!define COMBINETEXT "Combine PDF"
 !define UNINSTKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\OfficeToPdf"
 
 Name "${APPNAME}"
@@ -33,7 +34,7 @@ VIAddVersionKey "LegalCopyright" "MIT"
 !define MUI_ICON   "..\assets\app.ico"
 !define MUI_UNICON "..\assets\app.ico"
 !define MUI_ABORTWARNING
-!define MUI_WELCOMEPAGE_TEXT "Bộ cài sẽ thêm:$\r$\n$\r$\n• Nhóm nút 'PDF nhanh' vào tab Home của Word và Excel$\r$\n• Mục '${MENUTEXT}' khi chuột phải vào file Word/Excel (chọn được nhiều file)$\r$\n• Mục chuyển cả thư mục sang PDF$\r$\n$\r$\nCần Microsoft Office 2010 trở lên. Không cần quyền Administrator."
+!define MUI_WELCOMEPAGE_TEXT "Bộ cài sẽ thêm:$\r$\n$\r$\n• Nhóm nút 'PDF nhanh' vào tab Home của Word và Excel$\r$\n• Mục '${MENUTEXT}' khi chuột phải vào file Word/Excel (chọn được nhiều file)$\r$\n• Mục chuyển cả thư mục sang PDF$\r$\n• Mục '${COMBINETEXT}': gộp nhiều file PDF/Word/Excel thành 1 file PDF$\r$\n$\r$\nCần Microsoft Office 2010 trở lên. Không cần quyền Administrator."
 !define MUI_FINISHPAGE_TEXT "Đã cài xong.$\r$\n$\r$\nMở lại Word/Excel để thấy nhóm 'PDF nhanh' ở tab Home.$\r$\nTrên Windows 11, mục '${MENUTEXT}' nằm trong 'Show more options' (hoặc giữ Shift khi chuột phải)."
 
 !insertmacro MUI_PAGE_WELCOME
@@ -83,10 +84,19 @@ FunctionEnd
   WriteRegStr HKCU "Software\Classes\SystemFileAssociations\${EXT}\shell\OfficeToPdf" "Icon" "$INSTDIR\OfficeToPdf.exe,0"
   WriteRegStr HKCU "Software\Classes\SystemFileAssociations\${EXT}\shell\OfficeToPdf" "MultiSelectModel" "Player"
   WriteRegStr HKCU "Software\Classes\SystemFileAssociations\${EXT}\shell\OfficeToPdf\command" "" '"$INSTDIR\OfficeToPdf.exe" "%1"'
+  !insertmacro CombineMenu "${EXT}"
+!macroend
+
+!macro CombineMenu EXT
+  WriteRegStr HKCU "Software\Classes\SystemFileAssociations\${EXT}\shell\OfficeToPdfCombine" "" "${COMBINETEXT}"
+  WriteRegStr HKCU "Software\Classes\SystemFileAssociations\${EXT}\shell\OfficeToPdfCombine" "Icon" "$INSTDIR\OfficeToPdf.exe,0"
+  WriteRegStr HKCU "Software\Classes\SystemFileAssociations\${EXT}\shell\OfficeToPdfCombine" "MultiSelectModel" "Player"
+  WriteRegStr HKCU "Software\Classes\SystemFileAssociations\${EXT}\shell\OfficeToPdfCombine\command" "" '"$INSTDIR\OfficeToPdf.exe" --combine "%1"'
 !macroend
 
 !macro RemoveFileMenu EXT
   DeleteRegKey HKCU "Software\Classes\SystemFileAssociations\${EXT}\shell\OfficeToPdf"
+  DeleteRegKey HKCU "Software\Classes\SystemFileAssociations\${EXT}\shell\OfficeToPdfCombine"
 !macroend
 
 !macro AllExts MACRO
@@ -131,6 +141,7 @@ Function WriteRegistration
 
   ; ----- Explorer right-click menu -----
   !insertmacro AllExts FileMenu
+  !insertmacro CombineMenu ".pdf"
   WriteRegStr HKCU "Software\Classes\Directory\shell\OfficeToPdf" "" "Convert Word/Excel in folder to PDF"
   WriteRegStr HKCU "Software\Classes\Directory\shell\OfficeToPdf" "Icon" "$INSTDIR\OfficeToPdf.exe,0"
   WriteRegStr HKCU "Software\Classes\Directory\shell\OfficeToPdf\command" "" '"$INSTDIR\OfficeToPdf.exe" "%1"'
@@ -152,6 +163,7 @@ Section "Install"
   SetOutPath "$INSTDIR"
   File "..\build\OfficeToPdf\OfficeToPdf.exe"
   File "..\build\OfficeToPdf\OfficeToPdf.exe.config"
+  File "..\build\OfficeToPdf\*.dll"
   File "..\build\OfficePdfAddin\OfficePdfAddin.dll"
   File "..\README.md"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
@@ -170,6 +182,7 @@ Section "Install"
 
   ; ----- Start menu + uninstall entry -----
   CreateShortcut "$SMPROGRAMS\${APPNAME}.lnk" "$INSTDIR\OfficeToPdf.exe"
+  CreateShortcut "$SMPROGRAMS\Combine PDF.lnk" "$INSTDIR\OfficeToPdf.exe" "--combine"
   WriteRegStr   HKCU "${UNINSTKEY}" "DisplayName" "${APPNAME}"
   WriteRegStr   HKCU "${UNINSTKEY}" "DisplayVersion" "${VERSION}"
   WriteRegStr   HKCU "${UNINSTKEY}" "Publisher" "${APPNAME}"
@@ -189,6 +202,7 @@ Function un.RemoveRegistration
   DeleteRegKey HKCU "Software\Classes\CLSID\${CLSID}"
   DeleteRegKey HKCU "Software\Classes\${PROGID}"
   !insertmacro AllExts RemoveFileMenu
+  DeleteRegKey HKCU "Software\Classes\SystemFileAssociations\.pdf\shell\OfficeToPdfCombine"
   DeleteRegKey HKCU "Software\Classes\Directory\shell\OfficeToPdf"
   DeleteRegKey HKCU "${UNINSTKEY}"
 FunctionEnd
@@ -203,9 +217,10 @@ Section "Uninstall"
     SetRegView 32
   ${EndIf}
   Delete "$SMPROGRAMS\${APPNAME}.lnk"
+  Delete "$SMPROGRAMS\Combine PDF.lnk"
+  Delete "$INSTDIR\*.dll"
   Delete "$INSTDIR\OfficeToPdf.exe"
   Delete "$INSTDIR\OfficeToPdf.exe.config"
-  Delete "$INSTDIR\OfficePdfAddin.dll"
   Delete "$INSTDIR\README.md"
   Delete "$INSTDIR\Uninstall.exe"
   RMDir "$INSTDIR"

@@ -9,18 +9,19 @@ namespace OfficeToPdf
     /// <summary>Shared look: colours, fonts, DPI scaling and a few custom-painted controls.</summary>
     internal static class Ui
     {
-        public static readonly Color Accent = Color.FromArgb(0xC6, 0x28, 0x28);
-        public static readonly Color AccentHover = Color.FromArgb(0xB0, 0x1E, 0x1E);
-        public static readonly Color AccentDown = Color.FromArgb(0x96, 0x16, 0x16);
-        public static readonly Color AccentSoft = Color.FromArgb(0xFD, 0xEC, 0xEC);
-        public static readonly Color Bg = Color.FromArgb(0xF4, 0xF5, 0xF7);
+        public static readonly Color Accent = Color.FromArgb(0x25, 0x63, 0xEB);
+        public static readonly Color AccentHover = Color.FromArgb(0x1C, 0x4F, 0xC4);
+        public static readonly Color AccentDown = Color.FromArgb(0x0B, 0x2A, 0x6B);
+        public static readonly Color AccentSoft = Color.FromArgb(0xE8, 0xF0, 0xFE);
+        public static readonly Color Bg = Color.FromArgb(0xF4, 0xF7, 0xFB);
         public static readonly Color Card = Color.White;
-        public static readonly Color Border = Color.FromArgb(0xDD, 0xE1, 0xE6);
-        public static readonly Color Text = Color.FromArgb(0x1F, 0x23, 0x28);
-        public static readonly Color Muted = Color.FromArgb(0x6B, 0x72, 0x80);
-        public static readonly Color RowAlt = Color.FromArgb(0xF8, 0xF9, 0xFB);
-        public static readonly Color Ok = Color.FromArgb(0x1B, 0x7F, 0x3B);
-        public static readonly Color Error = Color.FromArgb(0xC6, 0x28, 0x28);
+        public static readonly Color Border = Color.FromArgb(0xDC, 0xE5, 0xF3);
+        public static readonly Color Text = Color.FromArgb(0x0F, 0x1B, 0x33);
+        public static readonly Color Muted = Color.FromArgb(0x5B, 0x6B, 0x86);
+        public static readonly Color RowAlt = Color.FromArgb(0xF5, 0xF8, 0xFE);
+        public static readonly Color Ok = Color.FromArgb(0x1E, 0x8A, 0x4C);
+        public static readonly Color Error = Color.FromArgb(0xD3, 0x2F, 0x2F);
+        public static readonly Color Navy = Color.FromArgb(0x0B, 0x2A, 0x6B);
         public static readonly Color Word = Color.FromArgb(0x1F, 0x4E, 0x99);
 
         public const string FontName = "Segoe UI";
@@ -140,15 +141,15 @@ namespace OfficeToPdf
             Color fill, border, text;
             if (Primary)
             {
-                fill = !Enabled ? Color.FromArgb(0xE9, 0xA8, 0xA8) : _down ? Ui.AccentDown : _hover ? Ui.AccentHover : Ui.Accent;
+                fill = !Enabled ? Color.FromArgb(0xA9, 0xC1, 0xF5) : _down ? Ui.AccentDown : _hover ? Ui.AccentHover : Ui.Accent;
                 border = fill;
                 text = Color.White;
             }
             else
             {
-                fill = !Enabled ? Color.FromArgb(0xF7, 0xF8, 0xF9) : _down ? Color.FromArgb(0xE6, 0xE8, 0xEC) : _hover ? Color.FromArgb(0xF1, 0xF3, 0xF5) : Color.White;
-                border = Enabled && (_hover || Focused) ? Color.FromArgb(0xB8, 0xBE, 0xC6) : Ui.Border;
-                text = Enabled ? Ui.Text : Color.FromArgb(0xA8, 0xAE, 0xB6);
+                fill = !Enabled ? Color.FromArgb(0xF6, 0xF8, 0xFB) : _down ? Color.FromArgb(0xDC, 0xE7, 0xFB) : _hover ? Ui.AccentSoft : Color.White;
+                border = Enabled && (_hover || Focused) ? Color.FromArgb(0x9D, 0xB7, 0xEE) : Ui.Border;
+                text = Enabled ? Ui.Text : Color.FromArgb(0xA3, 0xAE, 0xC2);
             }
             using (var path = Ui.Round(r, Ui.S(6)))
             using (var b = new SolidBrush(fill))
@@ -198,13 +199,13 @@ namespace OfficeToPdf
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw | ControlStyles.UserPaint, true);
             Dock = DockStyle.Top;
             Height = Ui.S(78);
-            BackColor = Ui.Accent;
+            BackColor = Ui.Navy;
             try { _icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath)?.ToBitmap(); } catch { }
 
             TitleLabel = Ui.Label(title, Ui.Title, Color.White);
             TitleLabel.SetBounds(Ui.S(78), Ui.S(12), Ui.S(600), Ui.S(30));
             TitleLabel.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
-            SubtitleLabel = Ui.Label(subtitle, Ui.Body, Color.FromArgb(0xFF, 0xE4, 0xE4));
+            SubtitleLabel = Ui.Label(subtitle, Ui.Body, Color.FromArgb(0xD6, 0xE2, 0xFF));
             SubtitleLabel.SetBounds(Ui.S(78), Ui.S(42), Ui.S(600), Ui.S(26));
             SubtitleLabel.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
             SubtitleLabel.AutoEllipsis = true;
@@ -220,7 +221,10 @@ namespace OfficeToPdf
         protected override void OnPaint(PaintEventArgs e)
         {
             var g = e.Graphics;
-            g.Clear(Ui.Accent);
+            // navy -> blue gradient, like the banner
+            using (var grad = new LinearGradientBrush(new Rectangle(0, 0, Math.Max(1, Width), Math.Max(1, Height)),
+                       Ui.Navy, Ui.Accent, LinearGradientMode.Horizontal))
+                g.FillRectangle(grad, 0, 0, Width, Height);
             g.SmoothingMode = SmoothingMode.AntiAlias;
             // white rounded tile behind the icon
             var tile = new RectangleF(Ui.S(20), Ui.S(15), Ui.S(46), Ui.S(46));
@@ -274,12 +278,12 @@ namespace OfficeToPdf
             g.SmoothingMode = SmoothingMode.AntiAlias;
             var r = new RectangleF(0, 0, Width - 1, Height - 1);
             using (var path = Ui.Round(r, Height / 2f))
-            using (var b = new SolidBrush(Color.FromArgb(0xEC, 0xEE, 0xF1)))
+            using (var b = new SolidBrush(Color.FromArgb(0xE6, 0xEE, 0xFE)))
                 g.FillPath(b, path);
             float w = (Width - 1) * (float)_value / _max;
             if (w >= 1)
                 using (var path = Ui.Round(new RectangleF(0, 0, Math.Max(w, Height), Height - 1), Height / 2f))
-                using (var b = new SolidBrush(Ui.Accent))
+                using (var b = new LinearGradientBrush(new RectangleF(0, 0, Math.Max(w, Height) + 1, Height), Ui.Navy, Ui.Accent, LinearGradientMode.Horizontal))
                     g.FillPath(b, path);
         }
     }

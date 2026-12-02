@@ -369,7 +369,7 @@ namespace OfficeToPdf
                 ? _list.Items[_dropIndex].Bounds.Top
                 : _list.Items[_list.Items.Count - 1].Bounds.Bottom;
             using (var g = _list.CreateGraphics())
-            using (var pen = new Pen(Color.FromArgb(0xD3, 0x2F, 0x2F), 3))
+            using (var pen = new Pen(Ui.Accent, 3))
                 g.DrawLine(pen, 0, y, _list.ClientSize.Width, y);
         }
 

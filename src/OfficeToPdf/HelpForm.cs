@@ -67,22 +67,22 @@ namespace OfficeToPdf
         private static string Html(string version) => @"<!DOCTYPE html>
 <html><head><meta charset='utf-8'><meta http-equiv='X-UA-Compatible' content='IE=edge'>
 <style>
- body { font-family: 'Segoe UI', Arial, sans-serif; font-size: 14px; color: #222; margin: 0; background: #fff; }
- .hero { background: #d32f2f; color: #fff; padding: 18px 26px; }
+ body { font-family: 'Segoe UI', Arial, sans-serif; font-size: 14px; color: #0F1B33; margin: 0; background: #fff; }
+ .hero { background-color: #1C4FC4; background-image: linear-gradient(90deg, #0B2A6B, #2563EB); color: #fff; padding: 18px 26px; }
  .hero h1 { margin: 0; font-size: 24px; font-weight: 600; }
- .hero p { margin: 6px 0 0; font-size: 14px; }
+ .hero p { margin: 6px 0 0; font-size: 14px; color: #D6E2FF; }
  .wrap { padding: 8px 26px 20px; }
- h2 { font-size: 17px; color: #b71c1c; margin: 22px 0 6px; border-bottom: 1px solid #eee; padding-bottom: 4px; }
+ h2 { font-size: 17px; color: #0B2A6B; margin: 22px 0 6px; border-bottom: 2px solid #E8F0FE; padding-bottom: 4px; }
  table { border-collapse: collapse; width: 100%; margin: 8px 0; }
- th, td { border: 1px solid #ddd; padding: 7px 9px; vertical-align: top; text-align: left; }
- th { background: #f6f6f6; font-weight: 600; }
+ th, td { border: 1px solid #DCE5F3; padding: 7px 9px; vertical-align: top; text-align: left; }
+ th { background: #F4F7FB; font-weight: 600; }
  td.k { white-space: nowrap; font-weight: 600; width: 190px; }
  ol, ul { margin: 6px 0; padding-left: 22px; }
  li { margin: 3px 0; }
  .kbd { border: 1px solid #bbb; border-radius: 3px; padding: 0 4px; background: #fafafa; font-size: 12px; }
- .tip { background: #fff8e1; border-left: 4px solid #ffb300; padding: 8px 12px; margin: 10px 0; }
- .btn { display: inline-block; background: #d32f2f; color: #fff; text-decoration: none; padding: 4px 12px; border-radius: 3px; font-size: 13px; }
- .muted { color: #777; font-size: 12px; }
+ .tip { background: #E8F0FE; border-left: 4px solid #2563EB; padding: 8px 12px; margin: 10px 0; }
+ .btn { display: inline-block; background: #2563EB; color: #fff; text-decoration: none; padding: 4px 12px; border-radius: 6px; font-size: 13px; }
+ .muted { color: #5B6B86; font-size: 12px; }
 </style></head><body>
 <div class='hero'><h1>Office to PDF " + version + @"</h1>
 <p>Chuyển Word/Excel sang PDF, gộp, in nhiều PDF chỉ với chuột phải · Máy in ảo Hufuda Printer.</p></div>

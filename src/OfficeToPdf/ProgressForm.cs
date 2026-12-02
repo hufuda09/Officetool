@@ -13,11 +13,12 @@ namespace OfficeToPdf
 
         private readonly WorkQueue _queue;
         private readonly Action _stopAccepting;
-        private readonly Label _status = new Label();
-        private readonly ProgressBar _bar = new ProgressBar();
+        private readonly Label _status = Ui.Label("", Ui.Small, Ui.Muted);
+        private readonly SlimProgress _bar = new SlimProgress();
         private readonly ListView _list = new ListView();
-        private readonly Button _openFolder = new Button();
-        private readonly Button _close = new Button();
+        private readonly RoundButton _openFolder = new RoundButton();
+        private readonly RoundButton _close = new RoundButton("", true);
+        private HeaderPanel _header;
         private readonly CheckBox _keepOpen = new CheckBox();
         private volatile bool _cancel;
         private bool _finished;
@@ -31,39 +32,54 @@ namespace OfficeToPdf
             _queue = queue;
             _stopAccepting = stopAccepting;
 
-            Text = Caption;
-            Font = new Font("Segoe UI", 9f);
-            FormBorderStyle = FormBorderStyle.FixedDialog;
+            Ui.StyleForm(this, Caption, 640, 460);
+            FormBorderStyle = FormBorderStyle.FixedSingle;
             MaximizeBox = false;
             MinimizeBox = true;
-            StartPosition = FormStartPosition.CenterScreen;
-            ClientSize = new Size(560, 330);
             ShowInTaskbar = true;
             TopMost = true;
-            try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
+            int W = ClientSize.Width;
+            int S(int v) => Ui.S(v);
 
-            _status.SetBounds(12, 10, 536, 36);
-            _status.Text = "Đang khởi động Word/Excel...";
-            _bar.SetBounds(12, 50, 536, 18);
-            _list.SetBounds(12, 76, 536, 206);
-            _list.View = View.Details;
-            _list.FullRowSelect = true;
-            _list.HeaderStyle = ColumnHeaderStyle.Nonclickable;
-            _list.Columns.Add("File", 300);
-            _list.Columns.Add("Kết quả", 210);
+            _header = new HeaderPanel("Chuyển sang PDF", "Đang khởi động Word/Excel...") { Width = W };
+
+            var body = new Panel { Dock = DockStyle.Fill, BackColor = Ui.Bg, Padding = new Padding(S(16), S(14), S(16), S(14)) };
+            _bar.Dock = DockStyle.Top;
+            var gap = new Panel { Dock = DockStyle.Top, Height = S(12), BackColor = Ui.Bg };
+            var card = new CardPanel { Dock = DockStyle.Fill, Padding = new Padding(S(2), S(6), S(2), S(6)) };
+            Ui.StyleList(_list);
+            _list.Dock = DockStyle.Fill;
+            _list.Columns.Add("File", S(330));
+            _list.Columns.Add("Kết quả", S(250));
+            _list.ShowItemToolTips = true;
             _list.DoubleClick += (s, e) => OpenSelected();
+            _list.Resize += (s, e) => _list.Columns[1].Width = Math.Max(S(120), _list.ClientSize.Width - _list.Columns[0].Width - S(4));
+            card.Controls.Add(_list);
+            body.Controls.Add(card);
+            body.Controls.Add(gap);
+            body.Controls.Add(_bar);
 
-            _keepOpen.SetBounds(12, 295, 220, 24);
+            var footer = new FooterPanel { Width = W };
             _keepOpen.Text = "Giữ cửa sổ sau khi xong";
-            _openFolder.SetBounds(330, 292, 110, 28);
+            _keepOpen.Font = Ui.Body;
+            _keepOpen.BackColor = Color.Transparent;
+            _keepOpen.SetBounds(S(20), S(20), S(240), S(28));
             _openFolder.Text = "Mở thư mục";
+            _openFolder.SetBounds(W - S(20) - S(110) - S(10) - S(130), S(16), S(130), S(36));
             _openFolder.Enabled = false;
             _openFolder.Click += (s, e) => OpenFolder();
-            _close.SetBounds(448, 292, 100, 28);
+            _close.SetBounds(W - S(20) - S(110), S(16), S(110), S(36));
             _close.Text = "Dừng";
             _close.Click += (s, e) => { if (_finished) Close(); else { _cancel = true; _close.Enabled = false; _status.Text = "Đang dừng..."; } };
+            footer.Controls.AddRange(new Control[] { _keepOpen, _openFolder, _close });
 
-            Controls.AddRange(new Control[] { _status, _bar, _list, _keepOpen, _openFolder, _close });
+            // _status mirrors into the header subtitle
+            _status.TextChanged += (s, e) => _header.SubtitleLabel.Text = _status.Text;
+            _status.Text = "Đang khởi động Word/Excel...";
+
+            Controls.Add(body);
+            Controls.Add(footer);
+            Controls.Add(_header);
             FormClosing += (s, e) => { if (!_finished) { _cancel = true; e.Cancel = true; } };
 
             var worker = new Thread(Work) { IsBackground = true, Name = "convert" };
@@ -132,10 +148,11 @@ namespace OfficeToPdf
             var item = new ListViewItem(new[] { Path.GetFileName(file), result })
             {
                 Tag = ok ? Converter.PdfPathFor(file) : file,
-                ForeColor = ok ? Color.DarkGreen : Color.Firebrick,
+                ForeColor = ok ? Ui.Ok : Ui.Error,
                 ToolTipText = file
             };
             _list.Items.Add(item);
+            Ui.Stripe(_list);
             item.EnsureVisible();
             if (ok) _openFolder.Enabled = true;
             UpdateBar();

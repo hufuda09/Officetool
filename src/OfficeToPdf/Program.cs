@@ -27,6 +27,7 @@ namespace OfficeToPdf
         [STAThread]
         private static int Main(string[] args)
         {
+            Ui.Init();
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
 

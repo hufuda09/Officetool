@@ -13,25 +13,28 @@ namespace OfficeToPdf
         public HelpForm()
         {
             string version = typeof(HelpForm).Assembly.GetName().Version.ToString(3);
-            Text = "Office to PDF " + version + " - Giới thiệu & Hướng dẫn";
-            Font = new Font("Segoe UI", 9f);
-            StartPosition = FormStartPosition.CenterScreen;
-            ClientSize = new Size(820, 680);
-            MinimumSize = new Size(600, 480);
-            try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
+            Ui.StyleForm(this, "Office to PDF " + version + " - Giới thiệu & Hướng dẫn", 860, 720);
+            MinimumSize = new Size(Ui.S(640), Ui.S(480));
+            int W = ClientSize.Width;
 
-            var bottom = new FlowLayoutPanel
+            var bottom = new FooterPanel { Width = W };
+            int x = W - Ui.S(20);
+            foreach (var (text, primary, width, action) in new (string, bool, int, Action)[]
             {
-                Dock = DockStyle.Bottom,
-                Height = 50,
-                FlowDirection = FlowDirection.RightToLeft,
-                Padding = new Padding(8, 8, 8, 8),
-                BackColor = SystemColors.Control
-            };
-            bottom.Controls.Add(MakeButton("Đóng", (s, e) => Close()));
-            bottom.Controls.Add(MakeButton("In PDF...", (s, e) => Launch("--print")));
-            bottom.Controls.Add(MakeButton("Gộp PDF...", (s, e) => Launch("--combine")));
-            bottom.Controls.Add(MakeButton("Chuyển sang PDF...", (s, e) => Launch("--pick"), 140));
+                ("Đóng", false, 100, () => Close()),
+                ("In PDF...", false, 120, () => Launch("--print")),
+                ("Gộp PDF...", false, 120, () => Launch("--combine")),
+                ("Chuyển sang PDF...", true, 170, () => Launch("--pick")),
+            })
+            {
+                var b = new RoundButton(text, primary);
+                x -= Ui.S(width);
+                b.SetBounds(x, Ui.S(16), Ui.S(width), Ui.S(36));
+                b.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+                b.Click += (s, e) => action();
+                bottom.Controls.Add(b);
+                x -= Ui.S(10);
+            }
 
             _web.Dock = DockStyle.Fill;
             _web.AllowWebBrowserDrop = false;
@@ -43,13 +46,6 @@ namespace OfficeToPdf
 
             Controls.Add(_web);
             Controls.Add(bottom);
-        }
-
-        private static Button MakeButton(string text, EventHandler click, int width = 110)
-        {
-            var b = new Button { Text = text, Width = width, Height = 32, Margin = new Padding(6, 0, 0, 0) };
-            b.Click += click;
-            return b;
         }
 
         private static void Launch(string arg)

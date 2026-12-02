@@ -28,13 +28,13 @@ namespace OfficeToPdf
         private bool _userNamedOutput; // once the user edits the output name, keep it
 
         private readonly ListView _list = new ListView();
-        private readonly Button _up = new Button(), _down = new Button(), _add = new Button(),
-                                _remove = new Button(), _sort = new Button(), _browse = new Button(),
-                                _combine = new Button(), _cancel = new Button();
+        private readonly RoundButton _up = new RoundButton(), _down = new RoundButton(), _add = new RoundButton(),
+                                     _remove = new RoundButton(), _sort = new RoundButton(), _browse = new RoundButton(),
+                                     _combine = new RoundButton("", true), _cancel = new RoundButton();
         private readonly TextBox _output = new TextBox();
         private readonly CheckBox _open = new CheckBox();
-        private readonly Label _hint = new Label(), _status = new Label(), _outLabel = new Label();
-        private readonly ProgressBar _bar = new ProgressBar();
+        private readonly Label _status = Ui.Label("", Ui.Small, Ui.Muted), _outLabel = Ui.Label("");
+        private readonly SlimProgress _bar = new SlimProgress();
         private readonly System.Windows.Forms.Timer _timer = new System.Windows.Forms.Timer { Interval = 250 };
         private bool _busy;
         private bool _settingOutput;
@@ -43,10 +43,10 @@ namespace OfficeToPdf
         private readonly bool _printMode;
         private readonly ComboBox _printer = new ComboBox(), _duplex = new ComboBox();
         private readonly NumericUpDown _copies = new NumericUpDown();
-        private readonly Label _copiesLabel = new Label(), _duplexLabel = new Label();
+        private readonly Label _copiesLabel = Ui.Label(""), _duplexLabel = Ui.Label("");
         private PrinterSettings _ps = new PrinterSettings();
         private readonly ComboBox _paper = new ComboBox();
-        private readonly Label _paperLabel = new Label(), _scaleLabel = new Label();
+        private readonly Label _paperLabel = Ui.Label(""), _scaleLabel = Ui.Label("");
         private readonly RadioButton _scaleNone = new RadioButton(), _scaleFit = new RadioButton();
 
         public CombineForm(WorkQueue queue, Action stopAccepting, bool printMode = false)
@@ -55,95 +55,107 @@ namespace OfficeToPdf
             _stopAccepting = stopAccepting;
             _printMode = printMode;
 
-            Text = "Gộp PDF - Office to PDF";
-            Font = new Font("Segoe UI", 9f);
-            StartPosition = FormStartPosition.CenterScreen;
-            ClientSize = new Size(720, 470);
-            MinimumSize = new Size(560, 380);
+            Ui.StyleForm(this, printMode ? "In PDF - Office to PDF" : "Gộp PDF - Office to PDF", 820, printMode ? 650 : 610);
+            MinimumSize = new Size(Ui.S(680), Ui.S(printMode ? 560 : 520));
             KeyPreview = true;
             TopMost = true;
-            try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
+            int W = ClientSize.Width;
+            int S(int v) => Ui.S(v);
 
-            _hint.Text = "Kéo thả các dòng để sắp xếp thứ tự (hoặc dùng nút Lên/Xuống, Ctrl+↑/↓). " +
-                         "Kéo thêm file từ Explorer vào danh sách. File Word/Excel sẽ được chuyển sang PDF trước khi gộp.";
-            _hint.SetBounds(12, 8, 696, 36);
-            _hint.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+            var header = new HeaderPanel(printMode ? "In PDF" : "Gộp PDF",
+                printMode ? "Kéo thả để sắp xếp thứ tự in  •  File Word/Excel tự chuyển sang PDF  •  Không cần mở phần mềm đọc PDF"
+                          : "Kéo thả để sắp xếp thứ tự  •  Kéo thêm file từ Explorer vào danh sách  •  File Word/Excel tự chuyển sang PDF");
+            header.Width = W;
 
-            _list.SetBounds(12, 48, 580, 300);
-            _list.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
-            _list.View = View.Details;
-            _list.FullRowSelect = true;
-            _list.GridLines = true;
-            _list.HideSelection = false;
+            // ----- file list (card) -----
+            var listHost = new Panel { Dock = DockStyle.Fill, BackColor = Ui.Bg, Padding = new Padding(S(16), S(16), S(4), S(12)) };
+            var listCard = new CardPanel { Dock = DockStyle.Fill, Padding = new Padding(S(2), S(6), S(2), S(6)) };
+            Ui.StyleList(_list);
+            _list.Dock = DockStyle.Fill;
             _list.AllowDrop = true;
-            _list.HeaderStyle = ColumnHeaderStyle.Nonclickable;
-            _list.Columns.Add("#", 36, HorizontalAlignment.Right);
-            _list.Columns.Add("Tên file", 300);
-            _list.Columns.Add("Loại", 60);
-            _list.Columns.Add("Thư mục", 170);
+            _list.Columns.Add("#", S(40), HorizontalAlignment.Right);
+            _list.Columns.Add("Tên file", S(300));
+            _list.Columns.Add("Loại", S(64));
+            _list.Columns.Add("Thư mục", S(200));
             _list.ItemDrag += (s, e) => { if (!_busy) _list.DoDragDrop(SelectedPaths(), DragDropEffects.Move); };
             _list.DragEnter += OnDragOver;
             _list.DragOver += OnDragOver;
             _list.DragLeave += (s, e) => ClearDropMark();
             _list.DragDrop += OnDragDrop;
             _list.SelectedIndexChanged += (s, e) => UpdateButtons();
-            _list.Resize += (s, e) => _list.Columns[1].Width = Math.Max(150, _list.ClientSize.Width - 36 - 60 - 170 - 4);
+            _list.Resize += (s, e) => _list.Columns[1].Width = Math.Max(S(150), _list.ClientSize.Width - S(40) - S(64) - S(200) - S(4));
+            listCard.Controls.Add(_list);
+            listHost.Controls.Add(listCard);
 
-            int bx = 604, by = 48;
-            SetupButton(_up, "▲ Lên", bx, ref by, (s, e) => MoveRows(-1));
-            SetupButton(_down, "▼ Xuống", bx, ref by, (s, e) => MoveRows(+1));
-            by += 10;
-            SetupButton(_add, "Thêm file...", bx, ref by, (s, e) => AddWithDialog());
-            SetupButton(_remove, "Xóa khỏi danh sách", bx, ref by, (s, e) => RemoveSelected());
-            SetupButton(_sort, "Sắp xếp A→Z", bx, ref by, (s, e) => { SortByName(); _userOrdered = false; });
+            // ----- side tool buttons -----
+            var side = new Panel { Dock = DockStyle.Right, Width = S(176), BackColor = Ui.Bg };
+            int by = S(16);
+            SetupButton(side, _up, "▲  Lên", ref by, (s, e) => MoveRows(-1));
+            SetupButton(side, _down, "▼  Xuống", ref by, (s, e) => MoveRows(+1));
+            by += S(14);
+            SetupButton(side, _add, "＋  Thêm file...", ref by, (s, e) => AddWithDialog());
+            SetupButton(side, _remove, "✕  Bỏ khỏi danh sách", ref by, (s, e) => RemoveSelected());
+            SetupButton(side, _sort, "A→Z  Sắp xếp tên", ref by, (s, e) => { SortByName(); _userOrdered = false; });
 
-            _outLabel.Text = "Lưu thành:";
-            _outLabel.SetBounds(12, 362, 70, 22);
-            _outLabel.TextAlign = ContentAlignment.MiddleLeft;
-            _outLabel.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
-            _output.SetBounds(84, 362, 508, 24);
-            _output.Anchor = AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
-            _output.TextChanged += (s, e) => { if (!_settingOutput) _userNamedOutput = true; };
-            _browse.Text = "Chọn...";
-            _browse.SetBounds(604, 361, 104, 26);
-            _browse.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
-            _browse.Click += OnBrowseClick;
+            // ----- options (card) -----
+            var optHost = new Panel { Dock = DockStyle.Bottom, Height = S(printMode ? 168 : 124), BackColor = Ui.Bg, Padding = new Padding(S(16), 0, S(16), S(16)) };
+            optHost.Width = W;
+            var opt = new CardPanel();
+            opt.SetBounds(S(16), 0, W - S(32), optHost.Height - S(16));
+            int cw = opt.Width;
+            var optTitle = Ui.Label(printMode ? "TÙY CHỌN IN" : "LƯU FILE", Ui.Section, Ui.Muted);
+            optTitle.SetBounds(S(16), S(10), S(300), S(20));
+            opt.Controls.Add(optTitle);
 
-            _open.Text = "Mở file PDF sau khi gộp";
-            _open.Checked = true;
-            _open.SetBounds(12, 396, 240, 24);
-            _open.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
+            _browse.SetBounds(cw - S(16) - S(130), S(36), S(130), S(34));
+            _browse.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            if (printMode) BuildPrintOptions(opt, cw);
+            else
+            {
+                Row(opt, _outLabel, "Lưu thành", S(38));
+                _output.SetBounds(S(110), S(41), cw - S(110) - S(16) - S(130) - S(12), S(26));
+                _output.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+                _output.BorderStyle = BorderStyle.FixedSingle;
+                _output.Font = Ui.Body;
+                _output.TextChanged += (s, e) => { if (!_settingOutput) _userNamedOutput = true; };
+                _browse.Text = "Chọn nơi lưu...";
+                _browse.Click += OnBrowseClick;
+                _open.Text = "Mở file PDF sau khi gộp";
+                _open.Checked = true;
+                _open.SetBounds(S(110), S(78), S(320), S(26));
+                opt.Controls.AddRange(new Control[] { _output, _open });
+            }
+            opt.Controls.Add(_browse);
+            _open.BackColor = Color.Transparent;
+            optHost.Controls.Add(opt);
+            opt.Dock = DockStyle.Fill;
 
-            _bar.SetBounds(12, 432, 360, 20);
-            _bar.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
+            // ----- footer -----
+            var footer = new FooterPanel { Width = W };
+            _status.SetBounds(S(20), S(14), W - S(360), S(36));
+            _status.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+            _status.AutoEllipsis = true;
+            _bar.SetBounds(S(22), S(52), S(280), S(6));
             _bar.Visible = false;
-            _status.SetBounds(12, 410, 470, 20);
-            _status.Anchor = AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
-            _status.Text = "";
-
-            _combine.Text = "Gộp PDF";
-            _combine.SetBounds(496, 428, 104, 30);
-            _combine.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
-            _combine.Font = new Font(Font, FontStyle.Bold);
-            _combine.Click += (s, e) => { if (_printMode) StartPrint(); else StartCombine(); };
             _cancel.Text = "Đóng";
-            _cancel.SetBounds(604, 428, 104, 30);
-            _cancel.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
+            _cancel.SetBounds(W - S(20) - S(110), S(16), S(110), S(36));
+            _cancel.Anchor = AnchorStyles.Top | AnchorStyles.Right;
             _cancel.Click += (s, e) => Close();
-            if (_printMode) SetupPrintMode();
+            _combine.Text = printMode ? "In" : "Gộp PDF";
+            _combine.SetBounds(W - S(20) - S(110) - S(10) - S(140), S(16), S(140), S(36));
+            _combine.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            _combine.Click += (s, e) => { if (_printMode) StartPrint(); else StartCombine(); };
+            footer.Controls.AddRange(new Control[] { _status, _bar, _combine, _cancel });
             AcceptButton = _combine;
             CancelButton = _cancel;
 
-            Controls.AddRange(new Control[] { _hint, _list, _up, _down, _add, _remove, _sort, _outLabel, _output,
-                _browse, _open, _status, _bar, _combine, _cancel });
-            if (_printMode)
-            {
-                Controls.AddRange(new Control[] { _printer, _copiesLabel, _copies, _duplexLabel, _duplex,
-                    _paperLabel, _paper, _scaleLabel, _scaleNone, _scaleFit });
-                // Give the list back the room taken by the extra option row.
-                MinimumSize = new Size(560, 414);
-                ClientSize = new Size(ClientSize.Width, ClientSize.Height + 34);
-            }
+            // Docking order: the last added is docked first.
+            Controls.Add(listHost);
+            Controls.Add(side);
+            Controls.Add(optHost);
+            Controls.Add(footer);
+            Controls.Add(header);
+            if (printMode) SyncFromSettings(true);
 
             KeyDown += OnKeyDown;
             FormClosing += (s, e) => { if (_busy) e.Cancel = true; };
@@ -154,13 +166,22 @@ namespace OfficeToPdf
             UpdateButtons();
         }
 
-        private void SetupButton(Button b, string text, int x, ref int y, EventHandler click)
+        private static void SetupButton(Control parent, Button b, string text, ref int y, EventHandler click)
         {
             b.Text = text;
-            b.SetBounds(x, y, 104, 30);
-            b.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            b.SetBounds(0, y, Ui.S(160), Ui.S(36));
             b.Click += click;
-            y += 36;
+            parent.Controls.Add(b);
+            y += Ui.S(44);
+        }
+
+        /// <summary>Places a field label in the options card.</summary>
+        private static void Row(Control parent, Label label, string text, int y, int x = 16, int width = 90)
+        {
+            label.Text = text;
+            label.ForeColor = Ui.Muted;
+            label.SetBounds(Ui.S(x), y, Ui.S(width), Ui.S(30));
+            parent.Controls.Add(label);
         }
 
         // ---------------- list management ----------------
@@ -212,7 +233,7 @@ namespace OfficeToPdf
                 Tag = path,
                 ToolTipText = path
             };
-            if (ext != "PDF") item.ForeColor = Color.FromArgb(0x1F, 0x4E, 0x99);
+            if (ext != "PDF") item.ForeColor = Ui.Word;
             return item;
         }
 
@@ -236,6 +257,7 @@ namespace OfficeToPdf
         private void Renumber()
         {
             for (int i = 0; i < _list.Items.Count; i++) _list.Items[i].Text = (i + 1).ToString();
+            Ui.Stripe(_list);
         }
 
         private List<string> Paths() => _list.Items.Cast<ListViewItem>().Select(i => (string)i.Tag).ToList();
@@ -430,74 +452,58 @@ namespace OfficeToPdf
 
         // ---------------- printing ----------------
 
-        private void SetupPrintMode()
+        private void BuildPrintOptions(Control opt, int cw)
         {
-            Text = "In PDF - Office to PDF";
-            _hint.Text = "Kéo thả các dòng để sắp xếp thứ tự in (hoặc dùng nút Lên/Xuống, Ctrl+↑/↓). " +
-                         "File Word/Excel sẽ được chuyển sang PDF rồi in. Không cần mở phần mềm đọc PDF.";
-            _combine.Text = "In";
+            int S(int v) => Ui.S(v);
+            int y1 = S(38), y2 = S(78), y3 = S(118);
 
-            _outLabel.Text = "Máy in:";
-            _output.Visible = false;
-            _printer.SetBounds(84, 362, 330, 24);
-            _printer.Anchor = AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
+            // Row 1: printer + Windows printer dialog
+            Row(opt, _outLabel, "Máy in", y1);
+            _printer.SetBounds(S(110), y1 + S(3), cw - S(110) - S(16) - S(130) - S(12), S(28));
+            _printer.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
             _printer.DropDownStyle = ComboBoxStyle.DropDownList;
             foreach (string p in PrinterSettings.InstalledPrinters) _printer.Items.Add(p);
             string def = _ps.PrinterName;
             if (_printer.Items.Contains(def)) _printer.SelectedItem = def;
             else if (_printer.Items.Count > 0) _printer.SelectedIndex = 0;
             _printer.SelectedIndexChanged += (s, e) => { _ps = new PrinterSettings { PrinterName = (string)_printer.SelectedItem }; SyncFromSettings(false); };
-
-            _copiesLabel.Text = "Số bản:";
-            _copiesLabel.SetBounds(426, 362, 52, 24);
-            _copiesLabel.TextAlign = ContentAlignment.MiddleLeft;
-            _copiesLabel.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
-            _copies.SetBounds(480, 362, 112, 24);
-            _copies.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
-            _copies.Minimum = 1;
-            _copies.Maximum = 999;
-            _copies.Value = 1;
-
-            _browse.Text = "Tùy chọn...";
-            _browse.Click -= OnBrowseClick;
+            _browse.Text = "Tùy chọn máy in...";
             _browse.Click += (s, e) => ShowPrintDialog();
 
-            _duplexLabel.Text = "In 2 mặt:";
-            _duplexLabel.SetBounds(12, 394, 70, 24);
-            _duplexLabel.TextAlign = ContentAlignment.MiddleLeft;
-            _duplexLabel.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
-            _duplex.SetBounds(84, 394, 220, 24);
-            _duplex.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
-            _duplex.DropDownStyle = ComboBoxStyle.DropDownList;
-            _duplex.Items.AddRange(new object[] { "In 1 mặt", "2 mặt - lật cạnh dài", "2 mặt - lật cạnh ngắn" });
-
-            _open.Text = "In đen trắng";
-            _open.Checked = false;
-            _open.SetBounds(320, 394, 160, 24);
-
-            // Extra row: paper size + scaling (list is shortened to make room).
-            _list.Height -= 34;
-            _paperLabel.Text = "Khổ giấy:";
-            _paperLabel.SetBounds(12, 328, 70, 24);
-            _paperLabel.TextAlign = ContentAlignment.MiddleLeft;
-            _paper.SetBounds(84, 328, 200, 24);
+            // Row 2: paper + scaling
+            Row(opt, _paperLabel, "Khổ giấy", y2);
+            _paper.SetBounds(S(110), y2 + S(3), S(220), S(28));
             _paper.DropDownStyle = ComboBoxStyle.DropDownList;
             _paper.Items.AddRange(new object[] { "Tự động (theo trang PDF)", "A4", "A3" });
             _paper.SelectedIndex = 0;
-            _scaleLabel.Text = "Tỉ lệ:";
-            _scaleLabel.SetBounds(300, 328, 40, 24);
-            _scaleLabel.TextAlign = ContentAlignment.MiddleLeft;
-            _scaleNone.Text = "None (giữ nguyên 100%)";
-            _scaleNone.SetBounds(342, 328, 170, 24);
+            Row(opt, _scaleLabel, "Tỉ lệ", y2, 352, 56);
+            _scaleNone.Text = "None (giữ 100%)";
+            _scaleNone.SetBounds(S(410), y2 + S(2), S(150), S(28));
             _scaleFit.Text = "Fit to printer margins";
-            _scaleFit.SetBounds(514, 328, 170, 24);
+            _scaleFit.SetBounds(S(564), y2 + S(2), S(200), S(28));
             _scaleFit.Checked = true;
-            foreach (Control c in new Control[] { _paperLabel, _paper, _scaleLabel, _scaleNone, _scaleFit })
-                c.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
 
-            _bar.Visible = false;
-            _status.SetBounds(12, 432, 470, 20);
-            SyncFromSettings(true);
+            // Row 3: duplex + copies + grayscale
+            Row(opt, _duplexLabel, "In 2 mặt", y3);
+            _duplex.SetBounds(S(110), y3 + S(3), S(220), S(28));
+            _duplex.DropDownStyle = ComboBoxStyle.DropDownList;
+            _duplex.Items.AddRange(new object[] { "In 1 mặt", "2 mặt - lật cạnh dài", "2 mặt - lật cạnh ngắn" });
+            Row(opt, _copiesLabel, "Số bản", y3, 352, 56);
+            _copies.SetBounds(S(410), y3 + S(3), S(80), S(28));
+            _copies.Minimum = 1;
+            _copies.Maximum = 999;
+            _copies.Value = 1;
+            _copies.BorderStyle = BorderStyle.FixedSingle;
+            _open.Text = "In đen trắng";
+            _open.Checked = false;
+            _open.SetBounds(S(510), y3 + S(2), S(180), S(28));
+
+            foreach (Control c in new Control[] { _printer, _paper, _scaleNone, _scaleFit, _duplex, _copies, _open })
+            {
+                c.Font = Ui.Body;
+                if (c is RadioButton || c is CheckBox) c.BackColor = Color.Transparent;
+                opt.Controls.Add(c);
+            }
         }
 
         private bool CanDuplex()
@@ -631,7 +637,7 @@ namespace OfficeToPdf
         private void MarkRow(string path, bool ok)
         {
             foreach (ListViewItem it in _list.Items)
-                if ((string)it.Tag == path) it.ForeColor = ok ? Color.DarkGreen : Color.Firebrick;
+                if ((string)it.Tag == path) it.ForeColor = ok ? Ui.Ok : Ui.Error;
         }
 
         private void PrintFinished(int files, int pages, string printer, List<string> errors)

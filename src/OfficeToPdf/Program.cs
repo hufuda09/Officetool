@@ -31,9 +31,29 @@ namespace OfficeToPdf
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
 
+            if (args.Length > 0)
+            {
+                string a0 = args[0].ToLowerInvariant();
+                bool quiet = args.Any(a => a.Equals("--quiet", StringComparison.OrdinalIgnoreCase));
+                if (a0 == "--install-printer") return VirtualPrinter.Run(true, quiet);
+                if (a0 == "--remove-printer") return VirtualPrinter.Run(false, quiet);
+                if (a0 == "--printer-agent")
+                {
+                    using (var m = new Mutex(false, @"Local\OfficeToPdf_PrinterAgent"))
+                    {
+                        bool mine;
+                        try { mine = m.WaitOne(0); } catch (AbandonedMutexException) { mine = true; }
+                        if (!mine) return 0;
+                        Application.Run(new PrinterAgent());
+                        return 0;
+                    }
+                }
+            }
+
             // No arguments (Start menu) or --help: show the introduction / guide window.
             if (args.Length == 0 || args[0].Equals("--help", StringComparison.OrdinalIgnoreCase))
             {
+                EnsureAgentRunning();
                 Application.Run(new HelpForm());
                 return 0;
             }
@@ -104,6 +124,23 @@ namespace OfficeToPdf
                 if (owner) { try { mutex.ReleaseMutex(); } catch { } }
                 return form.FailedCount == 0 ? 0 : 2;
             }
+        }
+
+        /// <summary>Starts the Hufuda Printer agent when the printer exists (it normally starts at logon).</summary>
+        private static void EnsureAgentRunning()
+        {
+            try
+            {
+                if (!VirtualPrinter.IsInstalled()) return;
+                bool running;
+                using (var m = new Mutex(false, @"Local\OfficeToPdf_PrinterAgent"))
+                {
+                    try { running = !m.WaitOne(0); if (!running) m.ReleaseMutex(); }
+                    catch (AbandonedMutexException) { running = false; }
+                }
+                if (!running) System.Diagnostics.Process.Start(Application.ExecutablePath, "--printer-agent");
+            }
+            catch { }
         }
 
         private static bool TrySend(List<string> files)

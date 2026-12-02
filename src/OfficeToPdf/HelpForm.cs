@@ -85,7 +85,7 @@ namespace OfficeToPdf
  .muted { color: #777; font-size: 12px; }
 </style></head><body>
 <div class='hero'><h1>Office to PDF " + version + @"</h1>
-<p>Chuyển Word/Excel sang PDF, gộp nhiều PDF, in nhiều PDF chỉ với chuột phải.</p></div>
+<p>Chuyển Word/Excel sang PDF, gộp, in nhiều PDF chỉ với chuột phải · Máy in ảo Hufuda Printer.</p></div>
 <div class='wrap'>
 
 <h2>Tổng quan chức năng</h2>
@@ -95,6 +95,7 @@ namespace OfficeToPdf
 <tr><td class='k'>Convert to PDF</td><td>Chuột phải file Word/Excel (chọn nhiều file được)</td><td>Chuyển hàng loạt file sang PDF, cùng tên, cùng thư mục.</td></tr>
 <tr><td class='k'>Chuyển cả thư mục</td><td>Chuột phải thư mục → <b>Convert Word/Excel in folder to PDF</b></td><td>Chuyển mọi file Word/Excel trong thư mục (không gồm thư mục con).</td></tr>
 <tr><td class='k'>Combine PDF</td><td>Chọn nhiều file PDF/Word/Excel → chuột phải</td><td>Gộp thành 1 file PDF, sắp xếp thứ tự bằng kéo thả.</td></tr>
+<tr><td class='k'>Máy in ảo Hufuda Printer</td><td>Lệnh <b>In</b> (Ctrl+P) trong bất kỳ phần mềm nào</td><td>In ra file PDF: chọn máy in <b>Hufuda Printer</b>, đặt tên và nơi lưu.</td></tr>
 <tr><td class='k'>Print PDF</td><td>Chọn nhiều file PDF/Word/Excel → chuột phải</td><td>In hàng loạt theo thứ tự, chọn máy in, khổ giấy, tỉ lệ, số bản, 2 mặt.</td></tr>
 </table>
 <div class='tip'>Windows 11: các mục chuột phải nằm trong <b>Show more options</b> (hoặc giữ <span class='kbd'>Shift</span> khi chuột phải).</div>
@@ -141,6 +142,16 @@ namespace OfficeToPdf
 <p>Trang ngang/dọc được xoay tự động. Mỗi file là một lệnh in riêng nên in 2 mặt không bị dính trang giữa các file. Không cần mở Acrobat/Foxit.</p>
 <div class='tip'>Ví dụ: in bản vẽ A3 thu nhỏ ra giấy A4 → chọn <b>A4</b> + <b>Fit</b>. In đúng tỉ lệ bản vẽ → chọn khổ đúng + <b>None</b>.</div>
 <p><a class='btn' href='app:print'>Mở In PDF...</a></p>
+
+<h2>5. Máy in ảo Hufuda Printer</h2>
+<ol>
+<li>Trong bất kỳ phần mềm nào (Word, Excel, AutoCAD, trình duyệt, phần mềm kế toán...) bấm <b>In</b> / <span class='kbd'>Ctrl</span>+<span class='kbd'>P</span>.</li>
+<li>Chọn máy in <b>Hufuda Printer</b> → chỉnh khổ giấy, hướng giấy như máy in thường → <b>In</b>.</li>
+<li>Bảng <b>Lưu PDF</b> hiện ra: tên file tự lấy theo tên tài liệu, chọn thư mục (nhớ thư mục lần trước), tích <b>Mở file PDF sau khi lưu</b> nếu muốn → <b>Lưu PDF</b>.</li>
+</ol>
+<p>Biểu tượng PDF ở khay hệ thống (góc phải thanh Taskbar) cho biết Hufuda Printer đang chạy; chuột phải vào đó để mở file vừa lưu hoặc cài lại máy in.</p>
+<div class='tip'>Không thấy bảng Lưu PDF sau khi in? Mở <b>Office to PDF</b> từ Start menu một lần, hoặc đăng xuất/đăng nhập lại Windows. Nếu không có máy in Hufuda Printer: bấm nút dưới đây (cần quyền Administrator).</div>
+<p><a class='btn' href='app:install-printer'>Cài / cài lại máy in ảo...</a></p>
 
 <h2>Lưu ý & xử lý sự cố</h2>
 <ul>

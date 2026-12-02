@@ -8,7 +8,7 @@ RequestExecutionLevel user
 
 !define APPNAME   "Office to PDF"
 !ifndef VERSION
-  !define VERSION "1.5.0"
+  !define VERSION "1.6.0"
 !endif
 !define CLSID     "{CCE93035-63DF-4C6E-AA2E-695D0944A668}"
 !define PROGID    "OfficeToPdf.Addin"
@@ -35,10 +35,11 @@ VIAddVersionKey "LegalCopyright" "MIT"
 !define MUI_ICON   "..\assets\app.ico"
 !define MUI_UNICON "..\assets\app.ico"
 !define MUI_ABORTWARNING
-!define MUI_WELCOMEPAGE_TEXT "Bộ cài sẽ thêm:$\r$\n$\r$\n• Nhóm nút 'PDF nhanh' vào tab Home của Word và Excel$\r$\n• Mục '${MENUTEXT}' khi chuột phải vào file Word/Excel (chọn được nhiều file)$\r$\n• Mục chuyển cả thư mục sang PDF$\r$\n• Mục '${COMBINETEXT}': gộp nhiều file PDF/Word/Excel thành 1 file PDF$\r$\n• Mục '${PRINTTEXT}': in nhiều file PDF/Word/Excel theo thứ tự, chọn máy in, khổ giấy, tỉ lệ, số bản, in 2 mặt$\r$\n$\r$\nCần Microsoft Office 2010 trở lên. Không cần quyền Administrator."
+!define MUI_WELCOMEPAGE_TEXT "Bộ cài sẽ thêm:$\r$\n$\r$\n• Nhóm nút 'PDF nhanh' vào tab Home của Word và Excel$\r$\n• Mục '${MENUTEXT}' khi chuột phải vào file Word/Excel (chọn được nhiều file)$\r$\n• Mục chuyển cả thư mục sang PDF$\r$\n• Mục '${COMBINETEXT}': gộp nhiều file PDF/Word/Excel thành 1 file PDF$\r$\n• Máy in ảo 'Hufuda Printer': in từ mọi phần mềm ra PDF$\r$\n• Mục '${PRINTTEXT}': in nhiều file PDF/Word/Excel theo thứ tự, chọn máy in, khổ giấy, tỉ lệ, số bản, in 2 mặt$\r$\n$\r$\nCần Microsoft Office 2010 trở lên. Không cần quyền Administrator."
 !define MUI_FINISHPAGE_TEXT "Đã cài xong.$\r$\n$\r$\nMở lại Word/Excel để thấy nhóm 'PDF nhanh' ở tab Home.$\r$\nTrên Windows 11, mục '${MENUTEXT}' nằm trong 'Show more options' (hoặc giữ Shift khi chuột phải)."
 
 !insertmacro MUI_PAGE_WELCOME
+!insertmacro MUI_PAGE_COMPONENTS
 !insertmacro MUI_PAGE_INSTFILES
 !define MUI_FINISHPAGE_RUN "$INSTDIR\OfficeToPdf.exe"
 !define MUI_FINISHPAGE_RUN_TEXT "Xem Giới thiệu & Hướng dẫn"
@@ -165,7 +166,8 @@ Function .onInit
   ${EndIf}
 FunctionEnd
 
-Section "Install"
+Section "Office to PDF (bắt buộc)" SecMain
+  SectionIn RO
   !insertmacro CloseOfficeApps
   nsExec::Exec 'taskkill /IM OfficeToPdf.exe /F'
   Pop $0
@@ -206,6 +208,24 @@ Section "Install"
   System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'
 SectionEnd
 
+Section "Máy in ảo Hufuda Printer (cần quyền Administrator)" SecPrinter
+  DetailPrint "Đang cài máy in ảo Hufuda Printer (Windows sẽ hỏi quyền Administrator)..."
+  ExecWait '"$INSTDIR\OfficeToPdf.exe" --install-printer --quiet' $0
+  ${If} $0 == 0
+    WriteRegDWORD HKCU "${UNINSTKEY}" "HufudaPrinter" 1
+    WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "OfficeToPdfPrinterAgent" '"$INSTDIR\OfficeToPdf.exe" --printer-agent'
+    Exec '"$INSTDIR\OfficeToPdf.exe" --printer-agent'
+    DetailPrint "Đã cài Hufuda Printer."
+  ${Else}
+    DetailPrint "Không cài được Hufuda Printer (mã $0). Có thể cài lại sau trong Giới thiệu & Hướng dẫn."
+  ${EndIf}
+SectionEnd
+
+!insertmacro MUI_FUNCTION_DESCRIPTION_BEGIN
+  !insertmacro MUI_DESCRIPTION_TEXT ${SecMain} "Chuyển Word/Excel sang PDF, Gộp PDF, In PDF, nút trong Word/Excel và menu chuột phải."
+  !insertmacro MUI_DESCRIPTION_TEXT ${SecPrinter} "Thêm máy in ảo 'Hufuda Printer': in từ bất kỳ phần mềm nào ra file PDF. Windows sẽ hỏi quyền Administrator."
+!insertmacro MUI_FUNCTION_DESCRIPTION_END
+
 Function un.RemoveRegistration
   DeleteRegKey HKCU "Software\Microsoft\Office\Word\Addins\${PROGID}"
   DeleteRegKey HKCU "Software\Microsoft\Office\Excel\Addins\${PROGID}"
@@ -220,6 +240,13 @@ FunctionEnd
 
 Section "Uninstall"
   !insertmacro CloseOfficeApps
+  nsExec::Exec 'taskkill /IM OfficeToPdf.exe /F'
+  Pop $0
+  DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "OfficeToPdfPrinterAgent"
+  ReadRegDWORD $0 HKCU "${UNINSTKEY}" "HufudaPrinter"
+  ${If} $0 == 1
+    ExecWait '"$INSTDIR\OfficeToPdf.exe" --remove-printer --quiet'
+  ${EndIf}
   SetRegView 32
   Call un.RemoveRegistration
   ${If} ${RunningX64}

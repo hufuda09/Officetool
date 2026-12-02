@@ -21,8 +21,12 @@ Công cụ chuyển Word/Excel sang PDF nhanh cho Windows, dùng chính Microsof
    - In trực tiếp bằng bộ đọc PDF có sẵn của Windows 10/11, không cần mở Acrobat/Foxit. Trang được tự xoay ngang/dọc và tự chọn khổ giấy trùng với trang PDF (A3, A4...) nếu máy in có; nếu không thì thu nhỏ vừa khổ giấy.
    - Mỗi file là một lệnh in riêng (in 2 mặt không bị dính trang giữa các file). File Word/Excel được chuyển sang PDF rồi in.
    - Cũng mở được từ Start menu: **Print PDF**.
-6. Mở **Office to PDF** từ Start menu: hiện bảng Giới thiệu & Hướng dẫn, có nút mở nhanh từng chức năng.
-7. Dòng lệnh: `OfficeToPdf.exe "a.docx" "b.xlsx" "D:\ThuMuc"`, gộp: `OfficeToPdf.exe --combine "a.pdf" "b.docx"`, in: `OfficeToPdf.exe --print "a.pdf"`, hướng dẫn: `OfficeToPdf.exe --help`.
+6. **Máy in ảo Hufuda Printer**: trong bất kỳ phần mềm nào bấm **In** (Ctrl+P) → chọn máy in **Hufuda Printer** → In. Bảng **Lưu PDF** hiện ra với tên file lấy theo tên tài liệu; chọn thư mục (nhớ lần trước), tùy chọn mở file sau khi lưu.
+   - Máy in dùng bộ tạo PDF có sẵn của Windows (*Microsoft Print to PDF*). Cài máy in cần quyền Administrator (bộ cài sẽ hỏi; có thể bỏ chọn ở trang *Components*).
+   - Một chương trình nhỏ chạy nền (biểu tượng ở khay hệ thống) nhận bản in và hiện bảng lưu; tự chạy khi đăng nhập Windows.
+   - Cài lại: Giới thiệu & Hướng dẫn → *Cài / cài lại máy in ảo*, hoặc `OfficeToPdf.exe --install-printer`.
+7. Mở **Office to PDF** từ Start menu: hiện bảng Giới thiệu & Hướng dẫn, có nút mở nhanh từng chức năng.
+8. Dòng lệnh: `OfficeToPdf.exe "a.docx" "b.xlsx" "D:\ThuMuc"`, gộp: `OfficeToPdf.exe --combine "a.pdf" "b.docx"`, in: `OfficeToPdf.exe --print "a.pdf"`, hướng dẫn: `OfficeToPdf.exe --help`.
 
 ## Giao diện
 Từ bản 1.5.0 các cửa sổ (Chuyển PDF, Gộp PDF, In PDF, Giới thiệu & Hướng dẫn) dùng giao diện mới: header màu có icon, danh sách dạng thẻ với dòng sọc nhạt, nút bo góc, nhóm tùy chọn rõ ràng, hiển thị sắc nét trên màn hình độ phân giải cao (125%, 150%...).
@@ -31,7 +35,7 @@ Từ bản 1.5.0 các cửa sổ (Chuyển PDF, Gộp PDF, In PDF, Giới thiệ
 Mở **Office to PDF** từ Start menu (hoặc nút **Hướng dẫn** trong nhóm *PDF nhanh* của Word/Excel, hoặc tích ô cuối bộ cài) để xem bảng giới thiệu và hướng dẫn tất cả chức năng, kèm các nút mở nhanh **Chuyển sang PDF**, **Gộp PDF**, **In PDF**.
 
 ## Cài đặt
-Chạy `OfficeToPdf-Setup-1.5.0.exe`. Không cần quyền Administrator, cài vào `%LOCALAPPDATA%\Programs\OfficeToPdf`.
+Chạy `OfficeToPdf-Setup-1.6.0.exe`. Không cần quyền Administrator, cài vào `%LOCALAPPDATA%\Programs\OfficeToPdf`.
 - Yêu cầu: Windows 10/11 (.NET Framework 4.8 có sẵn), Microsoft Office 2010 trở lên (32 hoặc 64-bit). WPS Office không được hỗ trợ.
 - Bộ cài chưa ký số nên Windows SmartScreen có thể cảnh báo: bấm **More info → Run anyway**.
 - Windows 11: mục **Convert to PDF** nằm trong **Show more options** (hoặc giữ **Shift** khi chuột phải).
@@ -52,6 +56,6 @@ Cần .NET SDK 6+ và NSIS 3 (Windows hoặc Linux đều được):
 ```
 dotnet build src/OfficeToPdf/OfficeToPdf.csproj -c Release -o build/OfficeToPdf
 dotnet build src/OfficePdfAddin/OfficePdfAddin.csproj -c Release -o build/OfficePdfAddin
-makensis installer/OfficeToPdf.nsi        # tạo dist/OfficeToPdf-Setup-1.5.0.exe
+makensis installer/OfficeToPdf.nsi        # tạo dist/OfficeToPdf-Setup-1.6.0.exe
 ```
 Trên GitHub: workflow `.github/workflows/build.yml` tự build mỗi lần đẩy code (tải bộ cài ở tab Actions → Artifacts) và tạo Release khi đẩy tag `vX.Y.Z`.

@@ -30,7 +30,7 @@ namespace OfficeToPdf
         private readonly ListView _list = new ListView();
         private readonly RoundButton _up = new RoundButton(), _down = new RoundButton(), _add = new RoundButton(),
                                      _remove = new RoundButton(), _sort = new RoundButton(), _browse = new RoundButton(),
-                                     _combine = new RoundButton("", true), _cancel = new RoundButton();
+                                     _combine = new RoundButton("", true), _cancel = new RoundButton(), _pages = new RoundButton();
         private readonly TextBox _output = new TextBox();
         private readonly CheckBox _open = new CheckBox();
         private readonly Label _status = Ui.Label("", Ui.Small, Ui.Muted), _outLabel = Ui.Label("");
@@ -77,13 +77,18 @@ namespace OfficeToPdf
             _list.Columns.Add("Tên file", S(300));
             _list.Columns.Add("Loại", S(64));
             _list.Columns.Add("Thư mục", S(200));
+            if (printMode)
+            {
+                _list.Columns.Add("Trang in", S(110));
+                _list.DoubleClick += (s, e) => EditPages();
+            }
             _list.ItemDrag += (s, e) => { if (!_busy) _list.DoDragDrop(SelectedPaths(), DragDropEffects.Move); };
             _list.DragEnter += OnDragOver;
             _list.DragOver += OnDragOver;
             _list.DragLeave += (s, e) => ClearDropMark();
             _list.DragDrop += OnDragDrop;
             _list.SelectedIndexChanged += (s, e) => UpdateButtons();
-            _list.Resize += (s, e) => _list.Columns[1].Width = Math.Max(S(150), _list.ClientSize.Width - S(40) - S(64) - S(200) - S(4));
+            _list.Resize += (s, e) => _list.Columns[1].Width = Math.Max(S(150), _list.ClientSize.Width - S(40) - S(64) - S(200) - (printMode ? S(110) : 0) - S(4));
             listCard.Controls.Add(_list);
             listHost.Controls.Add(listCard);
 
@@ -96,6 +101,11 @@ namespace OfficeToPdf
             SetupButton(side, _add, "＋  Thêm file...", ref by, (s, e) => AddWithDialog());
             SetupButton(side, _remove, "✕  Bỏ khỏi danh sách", ref by, (s, e) => RemoveSelected());
             SetupButton(side, _sort, "A→Z  Sắp xếp tên", ref by, (s, e) => { SortByName(); _userOrdered = false; });
+            if (printMode)
+            {
+                by += S(14);
+                SetupButton(side, _pages, "#  Chọn trang in...", ref by, (s, e) => EditPages());
+            }
 
             // ----- options (card) -----
             var optHost = new Panel { Dock = DockStyle.Bottom, Height = S(printMode ? 168 : 124), BackColor = Ui.Bg, Padding = new Padding(S(16), 0, S(16), S(16)) };
@@ -228,7 +238,7 @@ namespace OfficeToPdf
         private static ListViewItem MakeItem(string path)
         {
             string ext = Path.GetExtension(path).TrimStart('.').ToUpperInvariant();
-            var item = new ListViewItem(new[] { "", Path.GetFileName(path), ext, Path.GetDirectoryName(path) })
+            var item = new ListViewItem(new[] { "", Path.GetFileName(path), ext, Path.GetDirectoryName(path), PageRange.All })
             {
                 Tag = path,
                 ToolTipText = path
@@ -314,7 +324,7 @@ namespace OfficeToPdf
         private void UpdateButtons()
         {
             bool any = _list.SelectedItems.Count > 0;
-            _up.Enabled = _down.Enabled = _remove.Enabled = any && !_busy;
+            _up.Enabled = _down.Enabled = _remove.Enabled = _pages.Enabled = any && !_busy;
             _combine.Enabled = _list.Items.Count >= 1 && !_busy;
             _add.Enabled = _sort.Enabled = _browse.Enabled = _output.Enabled = !_busy;
             _printer.Enabled = _copies.Enabled = _open.Enabled = _paper.Enabled = _scaleNone.Enabled = _scaleFit.Enabled = !_busy;
@@ -328,6 +338,7 @@ namespace OfficeToPdf
             if (e.Control && e.KeyCode == Keys.Up) { MoveRows(-1); e.Handled = true; }
             else if (e.Control && e.KeyCode == Keys.Down) { MoveRows(+1); e.Handled = true; }
             else if (e.KeyCode == Keys.Delete && _list.Focused) { RemoveSelected(); e.Handled = true; }
+            else if (e.KeyCode == Keys.F2 && _printMode) { EditPages(); e.Handled = true; }
             else if (e.Control && e.KeyCode == Keys.A && _list.Focused)
             {
                 foreach (ListViewItem i in _list.Items) i.Selected = true;
@@ -554,6 +565,7 @@ namespace OfficeToPdf
             if (!_ps.IsValid) { MessageBox.Show(this, "Không tìm thấy máy in: " + _ps.PrinterName, Text); return; }
 
             var files = Paths();
+            var ranges = _list.Items.Cast<ListViewItem>().Select(i => i.SubItems[4].Text).ToList();
             var settings = (PrinterSettings)_ps.Clone();
             bool gray = _open.Checked;
             var paper = (PdfPrinter.PaperChoice)_paper.SelectedIndex;
@@ -569,12 +581,12 @@ namespace OfficeToPdf
             _list.Enabled = false;
             _status.Text = "Đang chuẩn bị...";
 
-            var worker = new Thread(() => PrintAll(files, settings, gray, paper, fit)) { IsBackground = true, Name = "print" };
+            var worker = new Thread(() => PrintAll(files, ranges, settings, gray, paper, fit)) { IsBackground = true, Name = "print" };
             worker.SetApartmentState(ApartmentState.STA);
             worker.Start();
         }
 
-        private void PrintAll(List<string> files, PrinterSettings settings, bool gray, PdfPrinter.PaperChoice paper, bool fit)
+        private void PrintAll(List<string> files, List<string> ranges, PrinterSettings settings, bool gray, PdfPrinter.PaperChoice paper, bool fit)
         {
             string temp = Path.Combine(Path.GetTempPath(), "OfficeToPdf_" + Guid.NewGuid().ToString("N"));
             Converter conv = null;
@@ -604,7 +616,7 @@ namespace OfficeToPdf
                         {
                             try
                             {
-                                pages = PdfPrinter.Print(pdf, name, settings, gray, paper, fit,
+                                pages = PdfPrinter.Print(pdf, name, settings, gray, paper, fit, ranges[n - 1],
                                     (p, c) => UI(() => _status.Text = $"({n}/{files.Count}) Đang in {name}: trang {p + 1}/{c}"));
                             }
                             catch (Exception ex) { err = ex; }
@@ -632,6 +644,19 @@ namespace OfficeToPdf
                 try { if (Directory.Exists(temp)) Directory.Delete(temp, true); } catch { }
             }
             UI(() => PrintFinished(printedFiles, printedPages, settings.PrinterName, errors));
+        }
+
+        /// <summary>Asks which pages to print for the selected file(s).</summary>
+        private void EditPages()
+        {
+            if (!_printMode || _busy || _list.SelectedItems.Count == 0) return;
+            var sel = _list.SelectedItems.Cast<ListViewItem>().ToList();
+            string label = sel.Count == 1 ? sel[0].SubItems[1].Text : $"Áp dụng cho {sel.Count} file đang chọn";
+            using (var f = new PageRangeForm(label, sel[0].SubItems[4].Text))
+            {
+                if (f.ShowDialog(this) != DialogResult.OK) return;
+                foreach (var it in sel) it.SubItems[4].Text = f.Value;
+            }
         }
 
         private void MarkRow(string path, bool ok)

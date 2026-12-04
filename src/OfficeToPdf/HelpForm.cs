@@ -134,6 +134,7 @@ namespace OfficeToPdf
 </ol>
 <table>
 <tr><td class='k'>Máy in</td><td>Danh sách máy in đã cài; nút <b>Tùy chọn...</b> mở hộp thoại máy in của Windows (khay giấy, chất lượng...).</td></tr>
+<tr><td class='k'>Trang in</td><td>Mặc định in <b>tất cả</b>. Chọn file rồi bấm <b>Chọn trang in...</b> (hoặc nhấp đúp, phím <span class='kbd'>F2</span>) và gõ ví dụ <b>1-3, 5, 8-10</b> hoặc <b>4-</b> (từ trang 4 đến hết). Mỗi file có thể chọn trang riêng; chọn nhiều file cùng lúc để áp dụng chung.</td></tr>
 <tr><td class='k'>Khổ giấy</td><td><b>Tự động</b>: in ra khổ giấy trùng với trang PDF (bản vẽ A3 → giấy A3). <b>A4 / A3</b>: ép tất cả trang in ra khổ đó.</td></tr>
 <tr><td class='k'>Tỉ lệ</td><td><b>Fit to printer margins</b>: thu/phóng vừa vùng in (nên dùng). <b>None</b>: giữ nguyên 100%, căn giữa tờ giấy; phần vượt khổ giấy bị cắt.</td></tr>
 <tr><td class='k'>Số bản · In 2 mặt</td><td>Số bản in mỗi file; 2 mặt lật cạnh dài/ngắn (nếu máy in hỗ trợ).</td></tr>

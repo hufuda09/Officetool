@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System;
 using System.Drawing;
 using System.Drawing.Imaging;
@@ -26,7 +27,7 @@ namespace OfficeToPdf
         /// <param name="paperChoice">Auto = printer paper matching each PDF page (else printer default); A4/A3 = force that paper.</param>
         /// <param name="fit">true = scale each page to the printable area; false = actual size (100%), centred.</param>
         public static int Print(string pdfPath, string jobName, PrinterSettings settings, bool grayscale,
-                                PaperChoice paperChoice, bool fit, Action<int, int> progress)
+                                PaperChoice paperChoice, bool fit, string pageRange, Action<int, int> progress)
         {
             StorageFile file = StorageFile.GetFileFromPathAsync(Path.GetFullPath(pdfPath)).AsTask().GetAwaiter().GetResult();
             PdfDocument doc;
@@ -34,8 +35,12 @@ namespace OfficeToPdf
             catch (Exception ex) when ((uint)ex.HResult == 0x8007052B || ex.Message.IndexOf("password", StringComparison.OrdinalIgnoreCase) >= 0)
             { throw new Exception("File PDF có mật khẩu, không in được.", ex); }
 
-            int count = (int)doc.PageCount;
-            if (count == 0) return 0;
+            int total = (int)doc.PageCount;
+            if (total == 0) return 0;
+            List<int> pages;
+            try { pages = PageRange.Parse(pageRange, total); }
+            catch (FormatException ex) { throw new Exception(ex.Message); }
+            int count = pages.Count;
 
             using (var pd = new PrintDocument())
             {
@@ -48,7 +53,7 @@ namespace OfficeToPdf
                 int index = 0;
                 pd.QueryPageSettings += (s, e) =>
                 {
-                    using (var page = doc.GetPage((uint)index))
+                    using (var page = doc.GetPage((uint)pages[index]))
                     {
                         // Page size in 1/100 inch (Windows.Data.Pdf reports DIPs = 1/96 inch).
                         double w = page.Size.Width / 96.0 * 100, h = page.Size.Height / 96.0 * 100;
@@ -63,7 +68,7 @@ namespace OfficeToPdf
                 pd.PrintPage += (s, e) =>
                 {
                     progress?.Invoke(index, count);
-                    using (var page = doc.GetPage((uint)index))
+                    using (var page = doc.GetPage((uint)pages[index]))
                         DrawPage(page, e, fit);
                     index++;
                     e.HasMorePages = index < count;

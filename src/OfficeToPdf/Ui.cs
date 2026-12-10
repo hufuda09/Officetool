@@ -85,6 +85,33 @@ namespace OfficeToPdf
         public static Size S(int w, int h) => new Size(S(w), S(h));
 
         [DllImport("user32.dll")] private static extern bool SetProcessDPIAware();
+        [DllImport("dwmapi.dll")] private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int value, int size);
+
+        /// <summary>Title bar colour (BGR) = header tint, so caption and header read as one block (Windows 11; ignored on Windows 10).</summary>
+        public static readonly Color TitleBar = Color.FromArgb(0xEC, 0xF2, 0xFF);
+
+        /// <summary>
+        /// Windows 11 title bar: light Mica backdrop tinted to the header colour, navy caption text, soft border.
+        /// Every call is a no-op on systems that do not support the attribute.
+        /// </summary>
+        public static void TintTitleBar(Form f)
+        {
+            if (Environment.OSVersion.Platform != PlatformID.Win32NT || Environment.OSVersion.Version.Major < 10) return;
+            try
+            {
+                int Bgr(Color c) => c.R | (c.G << 8) | (c.B << 16);
+                int off = 0, mica = 2;                       // DWMSBT_MAINWINDOW
+                int caption = Bgr(TitleBar), text = Bgr(Navy), border = Bgr(Color.FromArgb(0xD6, 0xE2, 0xF5));
+                int round = 2;                               // DWMWCP_ROUND
+                DwmSetWindowAttribute(f.Handle, 20, ref off, 4);      // DWMWA_USE_IMMERSIVE_DARK_MODE = light
+                DwmSetWindowAttribute(f.Handle, 38, ref mica, 4);     // DWMWA_SYSTEMBACKDROP_TYPE = Mica
+                DwmSetWindowAttribute(f.Handle, 35, ref caption, 4);  // DWMWA_CAPTION_COLOR
+                DwmSetWindowAttribute(f.Handle, 36, ref text, 4);     // DWMWA_TEXT_COLOR
+                DwmSetWindowAttribute(f.Handle, 34, ref border, 4);   // DWMWA_BORDER_COLOR
+                DwmSetWindowAttribute(f.Handle, 33, ref round, 4);    // DWMWA_WINDOW_CORNER_PREFERENCE
+            }
+            catch { }
+        }
 
         /// <summary>Call once at start-up, before any window is created.</summary>
         public static void Init()
@@ -104,6 +131,7 @@ namespace OfficeToPdf
             f.StartPosition = FormStartPosition.CenterScreen;
             f.ClientSize = S(width, height);
             try { f.Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
+            f.HandleCreated += (o, e) => TintTitleBar(f);
         }
 
         public static GraphicsPath Round(RectangleF r, float radius)
@@ -276,7 +304,7 @@ namespace OfficeToPdf
         {
             var g = e.Graphics;
             using (var grad = new LinearGradientBrush(new Rectangle(0, 0, Math.Max(1, Width), Math.Max(1, Height)),
-                       Color.FromArgb(0xEC, 0xF2, 0xFF), Color.FromArgb(0xF3, 0xFB, 0xFD), LinearGradientMode.Horizontal))
+                       Ui.TitleBar, Color.FromArgb(0xF3, 0xFB, 0xFD), LinearGradientMode.Horizontal))
                 g.FillRectangle(grad, 0, 0, Width, Height);
             g.SmoothingMode = SmoothingMode.AntiAlias;
             // soft background blobs

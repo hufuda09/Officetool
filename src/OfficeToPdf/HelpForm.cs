@@ -27,13 +27,13 @@ namespace OfficeToPdf
             new NavItem(NavIcon.Print, "In PDF", "Chọn trang, khổ giấy, 2 mặt", "Mở In PDF...", "--print"),
             new NavItem(NavIcon.Printer, "Hufuda Printer", "Máy in ảo ra file PDF", "Cài lại máy in ảo...", "--install-printer"),
             new NavItem(NavIcon.Help, "Lưu ý & sự cố", "Khi không chạy như mong đợi", null, null),
-            new NavItem(NavIcon.Info, "Giới thiệu", "Phiên bản, tác giả", null, null),
+            new NavItem(NavIcon.Info, "Giới thiệu", "Phiên bản, góp ý", "Gửi góp ý...", FeedbackForm),
         };
 
         public HelpForm()
         {
             _version = Ui.Version;
-            Ui.StyleForm(this, "Office Pi " + _version + " - Giới thiệu & Hướng dẫn", 980, 720);
+            Ui.StyleForm(this, "Office Pi " + _version + " - Giới thiệu & Hướng dẫn", 980, 790);
             MinimumSize = new Size(Ui.S(760), Ui.S(520));
             try
             {
@@ -54,7 +54,14 @@ namespace OfficeToPdf
             _status.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
             _action.SetBounds(W - S(20) - S(220), S(17), S(220), S(36));
             _action.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-            _action.Click += (s, e) => { var a = Pages[_nav.Selected].Arg; if (a != null) Launch(a); };
+            _action.Click += (s, e) =>
+            {
+                var a = Pages[_nav.Selected].Arg;
+                if (a == null) return;
+                if (a.StartsWith("http", StringComparison.OrdinalIgnoreCase))
+                    try { Process.Start(new ProcessStartInfo(a) { UseShellExecute = true }); } catch { }
+                else Launch(a);
+            };
             footer.Controls.AddRange(new Control[] { _status, _action });
 
             _web.Dock = DockStyle.Fill;
@@ -96,7 +103,7 @@ namespace OfficeToPdf
             e.Cancel = true;
             if (url.StartsWith("app:", StringComparison.OrdinalIgnoreCase))
                 Launch("--" + url.Substring(4).Trim('/'));
-            else if (url.StartsWith("http", StringComparison.OrdinalIgnoreCase))
+            else if (url.StartsWith("http", StringComparison.OrdinalIgnoreCase) || url.StartsWith("mailto:", StringComparison.OrdinalIgnoreCase))
                 try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); } catch { }
         }
 
@@ -106,7 +113,7 @@ namespace OfficeToPdf
             string body = i < Sections.Length ? Sections[i]
                 : About.Replace("{VER}", version).Replace("{BUILD}", Ui.BuildDate.ToString("dd/MM/yyyy"));
             return "<!DOCTYPE html><html><head><meta charset='utf-8'><meta http-equiv='X-UA-Compatible' content='IE=edge'><style>" + Css +
-                   "</style></head><body><div class='ph'><h1>" + p.Title + "</h1><p>" + p.Sub + "</p></div><div class='wrap'><div class='card'>" +
+                   "</style></head><body><div class='ph'><h1>" + p.Title + "</h1><p>" + (p.Icon == NavIcon.Info ? "Phiên bản, tác giả Hufuda, góp ý" : p.Sub) + "</p></div><div class='wrap'><div class='card'>" +
                    body + "</div></div></body></html>";
         }
 
@@ -138,10 +145,16 @@ namespace OfficeToPdf
  .kbd { border-radius: 10px; padding: 1px 8px; background: #EAF2FF; color: #2563EB; font-size: 12px; font-weight: 600; }
  .tip { background: #EAF2FF; border-left: 4px solid #3B82F6; border-radius: 8px; padding: 8px 12px; margin: 10px 0; }
  .btn { display: inline-block; background: #3B82F6; color: #fff; text-decoration: none; padding: 6px 18px; border-radius: 18px; font-weight: 600; font-size: 13px; }
+ a { color: #2563EB; }
+ .card h2:first-child { margin-top: 0; }
+ .btn2 { display: inline-block; background: #fff; color: #1E3A8A; border: 1px solid #D6DCE4; text-decoration: none; padding: 5px 18px; border-radius: 8px; font-weight: 600; font-size: 13px; }
  .muted { color: #6B7788; font-size: 12px; }
 ";
 
-        private const string About = @"<table class='about'><tr><td class='k'>Phần mềm</td><td><b>Office Pi</b> (tên cũ: Office to PDF)</td></tr><tr><td class='k'>Phiên bản</td><td>{VER}</td></tr><tr><td class='k'>Ngày build</td><td>{BUILD}</td></tr><tr><td class='k'>Tác giả</td><td>Dang</td></tr><tr><td class='k'>Mã nguồn</td><td><a href='https://github.com/hufuda09/Officetool'>github.com/hufuda09/Officetool</a></td></tr><tr><td class='k'>Yêu cầu</td><td>Windows 10/11, Microsoft Office 2010 trở lên (để chuyển Word/Excel)</td></tr></table><div class='tip'>Có lỗi: chụp màn hình hộp thoại lỗi gửi Claude, hoặc bấm <b>Copy chi tiết</b> rồi dán vào khung chat. File log <i>OfficeToPdf.log</i> nằm cạnh file chương trình.</div>";
+        internal const string FeedbackMail = "kingdom2249@gmail.com";
+        internal const string FeedbackForm = "https://forms.gle/s9o4k8mr3eGEXiTY6";
+
+        private static readonly string About = @"<table class='about'><tr><td class='k'>Phần mềm</td><td><b>Office Pi</b> (tên cũ: Office to PDF)</td></tr><tr><td class='k'>Phiên bản</td><td>{VER}</td></tr><tr><td class='k'>Ngày build</td><td>{BUILD}</td></tr><tr><td class='k'>Tác giả</td><td><b>Hufuda</b></td></tr><tr><td class='k'>Yêu cầu</td><td>Windows 10/11, Microsoft Office 2010 trở lên (để chuyển Word/Excel)</td></tr></table><div class='tip'>Có lỗi: chụp màn hình hộp thoại lỗi gửi Claude, hoặc bấm <b>Copy chi tiết</b> rồi dán vào khung chat. File log <i>OfficeToPdf.log</i> nằm cạnh file chương trình.</div></div><div class='card'><h2>Góp ý</h2><p>Anh chị thấy lỗi, muốn thêm chức năng hay có ý tưởng hay? Gửi cho tác giả qua:</p><table class='about'><tr><td class='k'>Email</td><td><a href='mailto:" + FeedbackMail + @"?subject=G%C3%B3p%20%C3%BD%20Office%20Pi'>" + FeedbackMail + @"</a></td></tr><tr><td class='k'>Form góp ý</td><td><a href='" + FeedbackForm + @"'>" + FeedbackForm.Replace("https://", "") + @"</a></td></tr></table><p><a class='btn' href='" + FeedbackForm + @"'>Mở form góp ý</a> &nbsp; <a class='btn2' href='mailto:" + FeedbackMail + @"?subject=G%C3%B3p%20%C3%BD%20Office%20Pi'>Gửi email</a></p>";
 
         private static readonly string[] Sections =
         {

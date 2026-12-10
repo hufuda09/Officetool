@@ -19,7 +19,7 @@ namespace OfficePdfAddin
         private bool _isWord;
         private bool _isExcel;
 
-        private const string Caption = "Office to PDF";
+        private const string Caption = "Office Pi";
 
         public Addin()
         {

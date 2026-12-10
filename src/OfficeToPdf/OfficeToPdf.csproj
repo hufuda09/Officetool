@@ -8,9 +8,9 @@
     <PlatformTarget>AnyCPU</PlatformTarget>
     <Prefer32Bit>false</Prefer32Bit>
     <ApplicationIcon>..\..\assets\app.ico</ApplicationIcon>
-    <Version>1.9.0</Version>
-    <Product>Office to PDF</Product>
-    <Company>Office to PDF</Company>
+    <Version>2.0.0</Version>
+    <Product>Office Pi</Product>
+    <Company>Office Pi</Company>
     <GenerateAssemblyInfo>true</GenerateAssemblyInfo>
   </PropertyGroup>
   <ItemGroup>

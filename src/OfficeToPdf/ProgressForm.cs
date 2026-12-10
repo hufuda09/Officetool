@@ -9,7 +9,7 @@ namespace OfficeToPdf
 {
     internal sealed class ProgressForm : Form
     {
-        public const string Caption = "Office to PDF";
+        public const string Caption = "Office Pi";
 
         private readonly WorkQueue _queue;
         private readonly Action _stopAccepting;

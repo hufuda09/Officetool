@@ -56,7 +56,7 @@ namespace OfficeToPdf
             _stopAccepting = stopAccepting;
             _printMode = printMode;
 
-            Ui.StyleForm(this, printMode ? "In PDF - Office to PDF" : "Gộp PDF - Office to PDF", 820, printMode ? 650 : 610);
+            Ui.StyleForm(this, printMode ? "In PDF - Office Pi" : "Gộp PDF - Office Pi", 820, printMode ? 650 : 610);
             MinimumSize = new Size(Ui.S(680), Ui.S(printMode ? 560 : 520));
             KeyPreview = true;
             TopMost = true;
@@ -789,7 +789,7 @@ namespace OfficeToPdf
                     if (pages == 0) throw new Exception("Các file không có trang nào.");
                     outDoc.PageMode = PdfPageMode.UseOutlines;
                     outDoc.Info.Title = Path.GetFileNameWithoutExtension(output);
-                    outDoc.Info.Creator = "Office to PDF";
+                    outDoc.Info.Creator = "Office Pi";
                     outDoc.Save(partial);
                 }
                 if (File.Exists(output)) File.Delete(output);

@@ -1,4 +1,4 @@
-; NSIS installer - Office to PDF
+; NSIS installer - Office Pi
 ; Build (Windows or Linux):  makensis installer/OfficeToPdf.nsi
 ; Expects compiled files in build\OfficeToPdf and build\OfficePdfAddin
 
@@ -6,9 +6,9 @@ Unicode true
 SetCompressor /SOLID lzma
 RequestExecutionLevel user
 
-!define APPNAME   "Office to PDF"
+!define APPNAME   "Office Pi"
 !ifndef VERSION
-  !define VERSION "1.9.0"
+  !define VERSION "2.0.0"
 !endif
 !define CLSID     "{CCE93035-63DF-4C6E-AA2E-695D0944A668}"
 !define PROGID    "OfficeToPdf.Addin"
@@ -19,7 +19,7 @@ RequestExecutionLevel user
 !define UNINSTKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\OfficeToPdf"
 
 Name "${APPNAME}"
-OutFile "..\dist\OfficeToPdf-Setup-${VERSION}.exe"
+OutFile "..\dist\OfficePi-Setup-${VERSION}.exe"
 InstallDir "$LOCALAPPDATA\Programs\OfficeToPdf"
 BrandingText "${APPNAME} ${VERSION}"
 VIProductVersion "${VERSION}.0"
@@ -166,7 +166,7 @@ Function .onInit
   ${EndIf}
 FunctionEnd
 
-Section "Office to PDF (bắt buộc)" SecMain
+Section "Office Pi (bắt buộc)" SecMain
   SectionIn RO
   !insertmacro CloseOfficeApps
   nsExec::Exec 'taskkill /IM OfficeToPdf.exe /F'
@@ -192,6 +192,7 @@ Section "Office to PDF (bắt buộc)" SecMain
   ${EndIf}
 
   ; ----- Start menu + uninstall entry -----
+  Delete "$SMPROGRAMS\Office to PDF.lnk" ; shortcut from versions before the rename
   CreateShortcut "$SMPROGRAMS\${APPNAME}.lnk" "$INSTDIR\OfficeToPdf.exe" "" "$INSTDIR\OfficeToPdf.exe" 0 SW_SHOWNORMAL "" "Giới thiệu, hướng dẫn và các chức năng"
   CreateShortcut "$SMPROGRAMS\Combine PDF.lnk" "$INSTDIR\OfficeToPdf.exe" "--combine"
   CreateShortcut "$SMPROGRAMS\Print PDF.lnk" "$INSTDIR\OfficeToPdf.exe" "--print"

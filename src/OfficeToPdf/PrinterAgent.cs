@@ -35,7 +35,7 @@ namespace OfficeToPdf
         {
             try { Directory.CreateDirectory(_inbox); } catch { }
             try { _tray.Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { _tray.Icon = SystemIcons.Application; }
-            _tray.Text = VirtualPrinter.PrinterName + " - Office to PDF";
+            _tray.Text = VirtualPrinter.PrinterName + " - Office Pi";
             var menu = new ContextMenuStrip { Font = Ui.Body };
             menu.Items.Add(new ToolStripMenuItem(VirtualPrinter.PrinterName + " đang chạy") { Enabled = false });
             menu.Items.Add(new ToolStripSeparator());

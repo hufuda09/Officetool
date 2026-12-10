@@ -13,7 +13,7 @@ namespace OfficeToPdf
         public HelpForm()
         {
             string version = typeof(HelpForm).Assembly.GetName().Version.ToString(3);
-            Ui.StyleForm(this, "Office to PDF " + version + " - Giới thiệu & Hướng dẫn", 860, 720);
+            Ui.StyleForm(this, "Office Pi " + version + " - Giới thiệu & Hướng dẫn", 860, 720);
             MinimumSize = new Size(Ui.S(640), Ui.S(480));
             int W = ClientSize.Width;
 
@@ -93,7 +93,7 @@ namespace OfficeToPdf
  .muted { color: #6B7788; font-size: 12px; }
 </style></head><body>
 <div class='hero'><table class='brand'><tr><td class='logo'><svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512' width='64' height='64'>  <defs>     <linearGradient id='g' x1='0' y1='0' x2='1' y2='1'>       <stop offset='0' stop-color='#4F46E5'/>       <stop offset='0.55' stop-color='#2563EB'/>       <stop offset='1' stop-color='#06B6D4'/>     </linearGradient>   </defs>   <rect width='512' height='512' rx='112' fill='url(#g)'/>      <path d='M150 96 H300 L366 162 V396 A20 20 0 0 1 346 416 H150 A20 20 0 0 1 130 396 V116 A20 20 0 0 1 150 96 Z'         fill='none' stroke='#fff' stroke-width='30' stroke-linejoin='round'/>   <path d='M296 100 V166 H362' fill='none' stroke='#fff' stroke-width='30' stroke-linejoin='round'/>      <path d='M248 196 V306 M202 262 L248 308 L294 262' fill='none' stroke='#fff' stroke-width='32'         stroke-linecap='round' stroke-linejoin='round'/>      <rect x='190' y='344' width='116' height='30' rx='15' fill='#FBBF24'/> </svg></td>
-<td><div class='name'>OFFICE TO PDF</div><div class='slogan'>Chuyển, gộp và in PDF chỉ với chuột phải · Máy in ảo Hufuda Printer</div></td>
+<td><div class='name'>OFFICE PI</div><div class='slogan'>Chuyển, gộp và in PDF chỉ với chuột phải · Máy in ảo Hufuda Printer</div></td>
 <td class='meta'><span class='pill'>Ver " + version + @"</span><div class='about'>Build " + Ui.BuildDate.ToString("dd/MM/yyyy") + @" · Tác giả: Dang</div></td></tr></table></div>
 <div class='wrap'>
 
@@ -160,7 +160,7 @@ namespace OfficeToPdf
 <li>Bảng <b>Lưu PDF</b> hiện ra: tên file tự lấy theo tên tài liệu, chọn thư mục (nhớ thư mục lần trước), tích <b>Mở file PDF sau khi lưu</b> nếu muốn → <b>Lưu PDF</b>.</li>
 </ol>
 <p>Biểu tượng PDF ở khay hệ thống (góc phải thanh Taskbar) cho biết Hufuda Printer đang chạy; chuột phải vào đó để mở file vừa lưu hoặc cài lại máy in.</p>
-<div class='tip'>Không thấy bảng Lưu PDF sau khi in? Mở <b>Office to PDF</b> từ Start menu một lần, hoặc đăng xuất/đăng nhập lại Windows. Nếu không có máy in Hufuda Printer: bấm nút dưới đây (cần quyền Administrator).</div>
+<div class='tip'>Không thấy bảng Lưu PDF sau khi in? Mở <b>Office Pi</b> từ Start menu một lần, hoặc đăng xuất/đăng nhập lại Windows. Nếu không có máy in Hufuda Printer: bấm nút dưới đây (cần quyền Administrator).</div>
 <p><a class='btn' href='app:install-printer'>Cài / cài lại máy in ảo...</a></p>
 </div>
 <div class='card'><h2>Lưu ý & xử lý sự cố</h2>
@@ -168,8 +168,8 @@ namespace OfficeToPdf
 <li>Cần <b>Microsoft Office</b> (2010 trở lên) để chuyển Word/Excel; WPS Office không hỗ trợ. In PDF cần Windows 10/11.</li>
 <li>File có mật khẩu: mở file và dùng nút trong Word/Excel.</li>
 <li>Báo “File PDF đang được mở”: đóng file PDF đó trong trình đọc rồi làm lại.</li>
-<li>Không thấy nhóm <b>PDF nhanh</b>: Word/Excel → <i>File → Options → Add-ins</i> → <i>Manage: COM Add-ins → Go...</i> → tích <b>Office to PDF</b>.</li>
-<li>Gỡ cài đặt: <i>Settings → Apps → Office to PDF → Uninstall</i>.</li>
+<li>Không thấy nhóm <b>PDF nhanh</b>: Word/Excel → <i>File → Options → Add-ins</i> → <i>Manage: COM Add-ins → Go...</i> → tích <b>Office Pi</b>.</li>
+<li>Gỡ cài đặt: <i>Settings → Apps → Office Pi → Uninstall</i>.</li>
 </ul>
 </div>
 <p class='muted'>Mã nguồn: <a href='https://github.com/hufuda09/Officetool'>github.com/hufuda09/Officetool</a></p>

@@ -58,7 +58,7 @@ namespace OfficeToPdf
         public static string Details(string step, string message, Exception ex)
         {
             var sb = new StringBuilder();
-            sb.AppendLine("Office to PDF " + Ui.Version + "  •  " + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"));
+            sb.AppendLine("Office Pi " + Ui.Version + "  •  " + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"));
             sb.AppendLine("Bước lỗi: " + step);
             sb.AppendLine("Lỗi: " + message);
             if (ex != null)

@@ -50,8 +50,8 @@ namespace OfficeToPdf
             string output;
             int code = RunPowerShell(install ? InstallScript() : RemoveScript(), out output);
             if (code != 0 && (install || !quiet))
-                MessageBox.Show((install ? "Không cài được máy in ảo \"" : "Không gỡ được máy in ảo \"") + PrinterName + "\".\n\n" +
-                                output.Trim(), ProgressForm.Caption, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                ErrorBox.Show(null, (install ? "Cài" : "Gỡ") + " máy in ảo " + PrinterName,
+                    output.Trim() + "\r\n\r\nMã thoát PowerShell: " + code);
             else if (code == 0 && !quiet)
                 MessageBox.Show(install ? "Đã cài máy in ảo \"" + PrinterName + "\"." : "Đã gỡ máy in ảo \"" + PrinterName + "\".",
                     ProgressForm.Caption, MessageBoxButtons.OK, MessageBoxIcon.Information);

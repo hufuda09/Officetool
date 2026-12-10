@@ -239,8 +239,12 @@ namespace OfficePdfAddin
         {
             Log.Write("Export error: " + ex);
             Cursor.Current = Cursors.Default;
-            MessageBox.Show(Owner(), "Không xuất được PDF.\n\n" + ex.Message, Caption,
-                MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            string log = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "OfficeToPdf", "addin.log");
+            MessageBox.Show(Owner(),
+                "Lỗi ở bước: Xuất PDF từ " + (_isWord ? "Word" : "Excel") + "\n" +
+                "Mã lỗi: 0x" + ex.HResult.ToString("X8") + "\n\n" + ex.Message +
+                "\n\nChụp màn hình gửi Claude. Bấm Ctrl+C để copy nội dung hộp thoại này.\nFile log: " + log,
+                Caption, MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
 
         private IWin32Window Owner()

@@ -67,28 +67,37 @@ namespace OfficeToPdf
         private static string Html(string version) => @"<!DOCTYPE html>
 <html><head><meta charset='utf-8'><meta http-equiv='X-UA-Compatible' content='IE=edge'>
 <style>
- body { font-family: 'Segoe UI', Arial, sans-serif; font-size: 14px; color: #0F1B33; margin: 0; background: #fff; }
- .hero { background-color: #1C4FC4; background-image: linear-gradient(90deg, #0B2A6B, #2563EB); color: #fff; padding: 18px 26px; }
- .hero h1 { margin: 0; font-size: 24px; font-weight: 600; }
- .hero p { margin: 6px 0 0; font-size: 14px; color: #D6E2FF; }
- .wrap { padding: 8px 26px 20px; }
- h2 { font-size: 17px; color: #0B2A6B; margin: 22px 0 6px; border-bottom: 2px solid #E8F0FE; padding-bottom: 4px; }
+ body { font-family: 'Segoe UI', system-ui, Arial, sans-serif; font-size: 14px; line-height: 1.5; color: #1B1F24; margin: 0; background: #F3F7FD; }
+ .hero { background-color: #EEF4FF; background-image: linear-gradient(90deg, #ECF2FF, #F3FBFD); padding: 20px 26px; border-bottom: 1px solid #DFE7F3; }
+ .hero table.brand { width: 100%; margin: 0; border: 0; }
+ .hero table.brand td { border: 0; padding: 0; vertical-align: middle; }
+ .hero td.logo { width: 82px; }
+ .hero .name { font-size: 24px; font-weight: 800; letter-spacing: 3px; color: #1E3A8A; }
+ .hero .slogan { font-size: 14px; color: #6B7788; margin-top: 2px; }
+ .hero td.meta { text-align: right; white-space: nowrap; }
+ .pill { display: inline-block; background: #fff; border: 1px solid #DBEAFE; color: #2563EB; font-weight: 700; font-size: 12px; padding: 3px 12px; border-radius: 14px; }
+ .about { font-size: 12px; color: #6B7788; margin-top: 6px; }
+ .wrap { padding: 6px 26px 22px; }
+ .card { background: #fff; border: 1px solid #E3E8F0; border-radius: 14px; padding: 4px 20px 14px; margin: 16px 0; box-shadow: 0 2px 6px rgba(30,58,138,.08); }
+ h2 { font-size: 16px; font-weight: 600; color: #2563EB; margin: 14px 0 6px; }
  table { border-collapse: collapse; width: 100%; margin: 8px 0; }
- th, td { border: 1px solid #DCE5F3; padding: 7px 9px; vertical-align: top; text-align: left; }
- th { background: #F4F7FB; font-weight: 600; }
+ th, td { border: 1px solid #E3E8F0; padding: 8px 10px; vertical-align: top; text-align: left; }
+ tr:nth-child(even) td { background: #F6F9FE; }
+ th { background: #EAF2FF; color: #1E3A8A; font-weight: 600; }
  td.k { white-space: nowrap; font-weight: 600; width: 190px; }
  ol, ul { margin: 6px 0; padding-left: 22px; }
  li { margin: 3px 0; }
- .kbd { border: 1px solid #bbb; border-radius: 3px; padding: 0 4px; background: #fafafa; font-size: 12px; }
- .tip { background: #E8F0FE; border-left: 4px solid #2563EB; padding: 8px 12px; margin: 10px 0; }
- .btn { display: inline-block; background: #2563EB; color: #fff; text-decoration: none; padding: 4px 12px; border-radius: 6px; font-size: 13px; }
- .muted { color: #5B6B86; font-size: 12px; }
+ .kbd { border-radius: 10px; padding: 1px 8px; background: #EAF2FF; color: #2563EB; font-size: 12px; font-weight: 600; }
+ .tip { background: #EAF2FF; border-left: 4px solid #3B82F6; border-radius: 8px; padding: 8px 12px; margin: 10px 0; }
+ .btn { display: inline-block; background: #3B82F6; color: #fff; text-decoration: none; padding: 6px 18px; border-radius: 18px; font-weight: 600; font-size: 13px; }
+ .muted { color: #6B7788; font-size: 12px; }
 </style></head><body>
-<div class='hero'><h1>Office to PDF " + version + @"</h1>
-<p>Chuyển Word/Excel sang PDF, gộp, in nhiều PDF chỉ với chuột phải · Máy in ảo Hufuda Printer.</p></div>
+<div class='hero'><table class='brand'><tr><td class='logo'><svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512' width='64' height='64'>  <defs>     <linearGradient id='g' x1='0' y1='0' x2='1' y2='1'>       <stop offset='0' stop-color='#4F46E5'/>       <stop offset='0.55' stop-color='#2563EB'/>       <stop offset='1' stop-color='#06B6D4'/>     </linearGradient>   </defs>   <rect width='512' height='512' rx='112' fill='url(#g)'/>      <path d='M150 96 H300 L366 162 V396 A20 20 0 0 1 346 416 H150 A20 20 0 0 1 130 396 V116 A20 20 0 0 1 150 96 Z'         fill='none' stroke='#fff' stroke-width='30' stroke-linejoin='round'/>   <path d='M296 100 V166 H362' fill='none' stroke='#fff' stroke-width='30' stroke-linejoin='round'/>      <path d='M248 196 V306 M202 262 L248 308 L294 262' fill='none' stroke='#fff' stroke-width='32'         stroke-linecap='round' stroke-linejoin='round'/>      <rect x='190' y='344' width='116' height='30' rx='15' fill='#FBBF24'/> </svg></td>
+<td><div class='name'>OFFICE TO PDF</div><div class='slogan'>Chuyển, gộp và in PDF chỉ với chuột phải · Máy in ảo Hufuda Printer</div></td>
+<td class='meta'><span class='pill'>Ver " + version + @"</span><div class='about'>Build " + Ui.BuildDate.ToString("dd/MM/yyyy") + @" · Tác giả: Dang</div></td></tr></table></div>
 <div class='wrap'>
 
-<h2>Tổng quan chức năng</h2>
+<div class='card'><h2>Tổng quan chức năng</h2>
 <table>
 <tr><th>Chức năng</th><th>Dùng ở đâu</th><th>Làm gì</th></tr>
 <tr><td class='k'>Xuất PDF trong Word/Excel</td><td>Tab <b>Home</b> → nhóm <b>PDF nhanh</b></td><td>Lưu tài liệu đang mở thành PDF ngay cạnh file gốc.</td></tr>
@@ -99,8 +108,8 @@ namespace OfficeToPdf
 <tr><td class='k'>Print PDF</td><td>Chọn nhiều file PDF/Word/Excel → chuột phải</td><td>In hàng loạt theo thứ tự, chọn máy in, khổ giấy, tỉ lệ, số bản, 2 mặt.</td></tr>
 </table>
 <div class='tip'>Windows 11: các mục chuột phải nằm trong <b>Show more options</b> (hoặc giữ <span class='kbd'>Shift</span> khi chuột phải).</div>
-
-<h2>1. Xuất PDF ngay trong Word / Excel</h2>
+</div>
+<div class='card'><h2>1. Xuất PDF ngay trong Word / Excel</h2>
 <ul>
 <li><b>Word</b>: <b>Xuất PDF</b> lưu cạnh file gốc, cùng tên · <b>Lưu PDF ở...</b> chọn nơi lưu.</li>
 <li><b>Excel</b>: <b>PDF cả file</b> (tất cả sheet thành 1 PDF) · <b>PDF sheet này</b> (chỉ sheet đang mở) · <b>Lưu PDF ở...</b>.</li>
@@ -108,16 +117,16 @@ namespace OfficeToPdf
 <li>Nút <b>Hướng dẫn</b> mở lại bảng này.</li>
 <li>Excel in theo vùng in (Print Area) và thiết lập trang (Page Layout) của từng sheet.</li>
 </ul>
-
-<h2>2. Convert to PDF (chuột phải)</h2>
+</div>
+<div class='card'><h2>2. Convert to PDF (chuột phải)</h2>
 <ol>
 <li>Chọn một hoặc nhiều file <i>.doc, .docx, .rtf, .odt, .xls, .xlsx, .xlsm, .xlsb, .ods</i>.</li>
 <li>Chuột phải → <b>Convert to PDF</b>. Cửa sổ tiến trình hiện kết quả từng file.</li>
 <li>PDF được lưu cạnh file gốc, cùng tên (ghi đè nếu đã có). Nhấp đúp vào dòng để mở PDF, nút <b>Mở thư mục</b> để xem file.</li>
 </ol>
 <p><a class='btn' href='app:pick'>Chọn file để chuyển...</a></p>
-
-<h2>3. Combine PDF – gộp nhiều file</h2>
+</div>
+<div class='card'><h2>3. Combine PDF – gộp nhiều file</h2>
 <ol>
 <li>Chọn nhiều file PDF (có thể lẫn Word/Excel) → chuột phải → <b>Combine PDF</b>.</li>
 <li>Sắp xếp thứ tự: <b>kéo thả</b> dòng lên/xuống, hoặc nút <b>▲ Lên / ▼ Xuống</b> (<span class='kbd'>Ctrl</span>+<span class='kbd'>↑</span>/<span class='kbd'>↓</span>), <b>Sắp xếp A→Z</b>.</li>
@@ -126,8 +135,8 @@ namespace OfficeToPdf
 </ol>
 <p>File Word/Excel được tự chuyển sang PDF trước khi gộp. Mỗi file gốc thành một <b>bookmark</b> trong PDF kết quả.</p>
 <p><a class='btn' href='app:combine'>Mở Gộp PDF...</a></p>
-
-<h2>4. Print PDF – in nhiều file</h2>
+</div>
+<div class='card'><h2>4. Print PDF – in nhiều file</h2>
 <ol>
 <li>Chọn file PDF/Word/Excel → chuột phải → <b>Print PDF</b>.</li>
 <li>Kéo thả để sắp xếp thứ tự in, rồi chọn các tùy chọn:</li>
@@ -143,8 +152,8 @@ namespace OfficeToPdf
 <p>Trang ngang/dọc được xoay tự động. Mỗi file là một lệnh in riêng nên in 2 mặt không bị dính trang giữa các file. Không cần mở Acrobat/Foxit.</p>
 <div class='tip'>Ví dụ: in bản vẽ A3 thu nhỏ ra giấy A4 → chọn <b>A4</b> + <b>Fit</b>. In đúng tỉ lệ bản vẽ → chọn khổ đúng + <b>None</b>.</div>
 <p><a class='btn' href='app:print'>Mở In PDF...</a></p>
-
-<h2>5. Máy in ảo Hufuda Printer</h2>
+</div>
+<div class='card'><h2>5. Máy in ảo Hufuda Printer</h2>
 <ol>
 <li>Trong bất kỳ phần mềm nào (Word, Excel, AutoCAD, trình duyệt, phần mềm kế toán...) bấm <b>In</b> / <span class='kbd'>Ctrl</span>+<span class='kbd'>P</span>.</li>
 <li>Chọn máy in <b>Hufuda Printer</b> → chỉnh khổ giấy, hướng giấy như máy in thường → <b>In</b>.</li>
@@ -153,8 +162,8 @@ namespace OfficeToPdf
 <p>Biểu tượng PDF ở khay hệ thống (góc phải thanh Taskbar) cho biết Hufuda Printer đang chạy; chuột phải vào đó để mở file vừa lưu hoặc cài lại máy in.</p>
 <div class='tip'>Không thấy bảng Lưu PDF sau khi in? Mở <b>Office to PDF</b> từ Start menu một lần, hoặc đăng xuất/đăng nhập lại Windows. Nếu không có máy in Hufuda Printer: bấm nút dưới đây (cần quyền Administrator).</div>
 <p><a class='btn' href='app:install-printer'>Cài / cài lại máy in ảo...</a></p>
-
-<h2>Lưu ý & xử lý sự cố</h2>
+</div>
+<div class='card'><h2>Lưu ý & xử lý sự cố</h2>
 <ul>
 <li>Cần <b>Microsoft Office</b> (2010 trở lên) để chuyển Word/Excel; WPS Office không hỗ trợ. In PDF cần Windows 10/11.</li>
 <li>File có mật khẩu: mở file và dùng nút trong Word/Excel.</li>
@@ -162,6 +171,7 @@ namespace OfficeToPdf
 <li>Không thấy nhóm <b>PDF nhanh</b>: Word/Excel → <i>File → Options → Add-ins</i> → <i>Manage: COM Add-ins → Go...</i> → tích <b>Office to PDF</b>.</li>
 <li>Gỡ cài đặt: <i>Settings → Apps → Office to PDF → Uninstall</i>.</li>
 </ul>
+</div>
 <p class='muted'>Mã nguồn: <a href='https://github.com/hufuda09/Officetool'>github.com/hufuda09/Officetool</a></p>
 </div></body></html>";
     }

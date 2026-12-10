@@ -19,11 +19,13 @@ namespace OfficeToPdf
         private readonly RoundButton _openFolder = new RoundButton();
         private readonly RoundButton _close = new RoundButton("", true);
         private HeaderPanel _header;
-        private readonly CheckBox _keepOpen = new CheckBox();
+        private readonly CheckBox _keepOpen = new BlueCheck();
         private volatile bool _cancel;
         private bool _finished;
         private int _done, _ok;
         private string _lastPdf;
+        private readonly System.Collections.Generic.List<string> _errors = new System.Collections.Generic.List<string>();
+        private Exception _firstError;
 
         public int FailedCount { get; private set; }
 
@@ -101,7 +103,7 @@ namespace OfficeToPdf
                         UI(() => { _status.Text = "Đang chuyển: " + Path.GetFileName(file); UpdateBar(); });
                         string result; bool ok;
                         try { _lastPdf = conv.Convert(file); result = "✔ Xong"; ok = true; }
-                        catch (Exception ex) { result = "✘ " + ex.Message; ok = false; }
+                        catch (Exception ex) { result = "✘ " + ex.Message; ok = false; _errors.Add(Path.GetFileName(file) + ": " + ex.Message); if (_firstError == null) _firstError = ex; }
                         UI(() => AddRow(file, result, ok));
                         continue;
                     }
@@ -120,7 +122,7 @@ namespace OfficeToPdf
             }
             catch (Exception ex)
             {
-                UI(() => MessageBox.Show(this, ex.Message, Caption, MessageBoxButtons.OK, MessageBoxIcon.Error));
+                UI(() => ErrorBox.Show(this, "Khởi động Word/Excel", ex.Message, ex));
             }
             finally
             {
@@ -183,6 +185,9 @@ namespace OfficeToPdf
             else
             {
                 Activate();
+                if (_errors.Count > 0)
+                    ErrorBox.Show(this, "Chuyển Word/Excel sang PDF",
+                        $"{_errors.Count} file không chuyển được:\r\n" + string.Join("\r\n", _errors), _firstError);
             }
         }
 

@@ -32,8 +32,9 @@ namespace OfficeToPdf
                                      _remove = new RoundButton(), _sort = new RoundButton(), _browse = new RoundButton(),
                                      _combine = new RoundButton("", true), _cancel = new RoundButton(), _pages = new RoundButton();
         private readonly TextBox _output = new TextBox();
-        private readonly CheckBox _open = new CheckBox();
-        private readonly Label _status = Ui.Label("", Ui.Small, Ui.Muted), _outLabel = Ui.Label("");
+        private readonly CheckBox _open = new BlueCheck();
+        private readonly StatusLabel _status = new StatusLabel();
+        private readonly Label _outLabel = Ui.Label("");
         private readonly SlimProgress _bar = new SlimProgress();
         private readonly System.Windows.Forms.Timer _timer = new System.Windows.Forms.Timer { Interval = 250 };
         private bool _busy;
@@ -47,7 +48,7 @@ namespace OfficeToPdf
         private PrinterSettings _ps = new PrinterSettings();
         private readonly ComboBox _paper = new ComboBox();
         private readonly Label _paperLabel = Ui.Label(""), _scaleLabel = Ui.Label("");
-        private readonly RadioButton _scaleNone = new RadioButton(), _scaleFit = new RadioButton();
+        private readonly RadioButton _scaleNone = new BlueRadio(), _scaleFit = new BlueRadio();
 
         public CombineForm(WorkQueue queue, Action stopAccepting, bool printMode = false)
         {
@@ -113,7 +114,7 @@ namespace OfficeToPdf
             var opt = new CardPanel();
             opt.SetBounds(S(16), 0, W - S(32), optHost.Height - S(16));
             int cw = opt.Width;
-            var optTitle = Ui.Label(printMode ? "TÙY CHỌN IN" : "LƯU FILE", Ui.Section, Ui.Muted);
+            var optTitle = Ui.Label(printMode ? "Tùy chọn in" : "Lưu file", Ui.Section, Ui.Blue);
             optTitle.SetBounds(S(16), S(10), S(300), S(20));
             opt.Controls.Add(optTitle);
 
@@ -330,6 +331,7 @@ namespace OfficeToPdf
             _printer.Enabled = _copies.Enabled = _open.Enabled = _paper.Enabled = _scaleNone.Enabled = _scaleFit.Enabled = !_busy;
             _duplex.Enabled = !_busy && CanDuplex();
             _status.Text = _busy ? _status.Text : $"{_list.Items.Count} file";
+            if (_busy) _status.Dot = Ui.Warn; else if (_status.Dot == Ui.Warn) _status.Dot = Ui.Ok;
         }
 
         private void OnKeyDown(object sender, KeyEventArgs e)
@@ -577,6 +579,8 @@ namespace OfficeToPdf
                 return;
             }
             _busy = true;
+            _printError = null;
+            _status.Dot = Ui.Warn;
             UpdateButtons();
             _list.Enabled = false;
             _status.Text = "Đang chuẩn bị...";
@@ -634,6 +638,7 @@ namespace OfficeToPdf
                         string msg = ex is TypeLoadException || ex is FileNotFoundException && ex.Message.Contains("Windows")
                             ? "Cần Windows 10 trở lên để in PDF." : ex.Message;
                         errors.Add(name + ": " + msg);
+                        if (_printError == null) _printError = ex;
                         _list.BeginInvoke((Action)(() => MarkRow(f, false)));
                     }
                 }
@@ -659,6 +664,8 @@ namespace OfficeToPdf
             }
         }
 
+        private Exception _printError;
+
         private void MarkRow(string path, bool ok)
         {
             foreach (ListViewItem it in _list.Items)
@@ -680,8 +687,8 @@ namespace OfficeToPdf
             }
             else
             {
-                MessageBox.Show(this, summary + "\n\nKhông in được:\n" + string.Join("\n", errors), Text,
-                    MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                _status.Dot = Ui.Error;
+                ErrorBox.Show(this, "In PDF", summary + "\r\n\r\nKhông in được:\r\n" + string.Join("\r\n", errors), _printError);
             }
         }
 
@@ -708,6 +715,8 @@ namespace OfficeToPdf
                 return;
 
             _busy = true;
+            _printError = null;
+            _status.Dot = Ui.Warn;
             UpdateButtons();
             _list.Enabled = false;
             _bar.Visible = true;
@@ -726,6 +735,7 @@ namespace OfficeToPdf
             string temp = Path.Combine(Path.GetTempPath(), "OfficeToPdf_" + Guid.NewGuid().ToString("N"));
             Converter conv = null;
             string error = null;
+            Exception errorEx = null;
             int pages = 0;
             try
             {
@@ -788,6 +798,7 @@ namespace OfficeToPdf
             catch (Exception ex)
             {
                 error = ex.Message;
+                errorEx = ex.InnerException ?? ex;
                 try { if (File.Exists(output + ".tmp")) File.Delete(output + ".tmp"); } catch { }
             }
             finally
@@ -796,10 +807,10 @@ namespace OfficeToPdf
                 try { if (Directory.Exists(temp)) Directory.Delete(temp, true); } catch { }
             }
 
-            UI(() => Finished(output, error, pages, open));
+            UI(() => Finished(output, error, errorEx, pages, open));
         }
 
-        private void Finished(string output, string error, int pages, bool open)
+        private void Finished(string output, string error, Exception errorEx, int pages, bool open)
         {
             _busy = false;
             _list.Enabled = true;
@@ -808,7 +819,8 @@ namespace OfficeToPdf
             if (error != null)
             {
                 _status.Text = "Lỗi khi gộp.";
-                MessageBox.Show(this, error, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                _status.Dot = Ui.Error;
+                ErrorBox.Show(this, "Gộp PDF", error, errorEx);
                 return;
             }
             _status.Text = $"Đã gộp {pages} trang vào {Path.GetFileName(output)}";

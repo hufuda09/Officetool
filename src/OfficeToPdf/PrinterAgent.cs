@@ -156,8 +156,8 @@ namespace OfficeToPdf
                 }
                 catch (Exception ex)
                 {
-                    MessageBox.Show("Không lưu được file PDF:\n" + ex.Message + "\n\nFile tạm vẫn ở: " + file,
-                        VirtualPrinter.PrinterName, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    ErrorBox.Show(null, "Lưu file PDF từ " + VirtualPrinter.PrinterName,
+                        ex.Message + "\r\n\r\nFile tạm vẫn ở: " + file, ex);
                 }
             }
         }
@@ -191,7 +191,7 @@ namespace OfficeToPdf
     {
         private const string RegKey = @"Software\OfficeToPdf\HufudaPrinter";
         private readonly TextBox _name = new TextBox(), _folder = new TextBox();
-        private readonly CheckBox _open = new CheckBox();
+        private readonly CheckBox _open = new BlueCheck();
 
         public string TargetPath { get; private set; }
         public bool OpenAfter => _open.Checked;

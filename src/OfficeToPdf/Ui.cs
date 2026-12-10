@@ -100,11 +100,10 @@ namespace OfficeToPdf
             try
             {
                 int Bgr(Color c) => c.R | (c.G << 8) | (c.B << 16);
-                int off = 0, mica = 2;                       // DWMSBT_MAINWINDOW
+                int off = 0;
                 int caption = Bgr(TitleBar), text = Bgr(Navy), border = Bgr(Color.FromArgb(0xD6, 0xE2, 0xF5));
                 int round = 2;                               // DWMWCP_ROUND
                 DwmSetWindowAttribute(f.Handle, 20, ref off, 4);      // DWMWA_USE_IMMERSIVE_DARK_MODE = light
-                DwmSetWindowAttribute(f.Handle, 38, ref mica, 4);     // DWMWA_SYSTEMBACKDROP_TYPE = Mica
                 DwmSetWindowAttribute(f.Handle, 35, ref caption, 4);  // DWMWA_CAPTION_COLOR
                 DwmSetWindowAttribute(f.Handle, 36, ref text, 4);     // DWMWA_TEXT_COLOR
                 DwmSetWindowAttribute(f.Handle, 34, ref border, 4);   // DWMWA_BORDER_COLOR
@@ -272,18 +271,22 @@ namespace OfficeToPdf
 
     /// <summary>
     /// Brand header: very light blue gradient with soft blobs, the gradient logo tile, a navy title,
-    /// a grey subtitle and a version pill on the right.
+    /// a grey subtitle and a version pill on the right. With <see cref="UseCustomChrome"/> it also
+    /// draws the window's title bar (icon, caption, min/max/close) so header and title bar are one block.
     /// </summary>
     internal sealed class HeaderPanel : Panel
     {
         public readonly Label TitleLabel, SubtitleLabel;
+        private Form _form;
+        private int _cap;                 // caption strip height (0 = system title bar)
+        private int _hot = -1, _down = -1; // 0 = min, 1 = max, 2 = close
 
         public HeaderPanel(string title, string subtitle)
         {
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw | ControlStyles.UserPaint, true);
             Dock = DockStyle.Top;
             Height = Ui.S(92);
-            BackColor = Color.FromArgb(0xEE, 0xF4, 0xFF);
+            BackColor = Ui.TitleBar;
 
             TitleLabel = Ui.Label(title, Ui.Title, Ui.Navy);
             TitleLabel.SetBounds(Ui.S(96), Ui.S(16), Ui.S(560), Ui.S(32));
@@ -300,6 +303,84 @@ namespace OfficeToPdf
             };
         }
 
+        public int CaptionHeight => _cap;
+
+        /// <summary>Hides the system title bar of <paramref name="form"/> and draws it inside this header.</summary>
+        public void UseCustomChrome(Form form)
+        {
+            _form = form;
+            _cap = Ui.S(32);
+            Height += _cap;
+            TitleLabel.Top += _cap;
+            SubtitleLabel.Top += _cap;
+            form.TextChanged += (s, e) => Invalidate();
+            form.Activated += (s, e) => Invalidate();
+            form.Deactivate += (s, e) => Invalidate();
+            form.Resize += (s, e) => Invalidate();
+            if (!WindowChrome.Attach(form, this))
+                form.ClientSize = new Size(form.ClientSize.Width, form.ClientSize.Height + _cap); // no system caption to reclaim (preview runtimes)
+        }
+
+        private bool CanMax => _form != null && _form.MaximizeBox && _form.FormBorderStyle == FormBorderStyle.Sizable;
+
+        /// <summary>Caption buttons from the right: close, max (if allowed), min (if allowed).</summary>
+        private Rectangle ButtonRect(int which)
+        {
+            int bw = Ui.S(46), x = Width;
+            for (int k = 2; k >= which; k--)
+            {
+                bool shown = k == 2 || (k == 1 && CanMax) || (k == 0 && _form != null && _form.MinimizeBox);
+                if (!shown) { if (k == which) return Rectangle.Empty; continue; }
+                x -= bw;
+            }
+            return new Rectangle(x, 0, bw, _cap);
+        }
+
+        internal int ButtonsLeft
+        {
+            get
+            {
+                int left = Width;
+                for (int k = 0; k < 3; k++) { var r = ButtonRect(k); if (!r.IsEmpty) left = Math.Min(left, r.Left); }
+                return left;
+            }
+        }
+
+        private int HitButton(Point p)
+        {
+            if (_cap == 0 || p.Y >= _cap) return -1;
+            for (int k = 0; k < 3; k++) { var r = ButtonRect(k); if (!r.IsEmpty && r.Contains(p)) return k; }
+            return -1;
+        }
+
+        protected override void WndProc(ref Message m)
+        {
+            const int WM_NCHITTEST = 0x84, HTTRANSPARENT = -1;
+            if (m.Msg == WM_NCHITTEST && _cap > 0)
+            {
+                var p = PointToClient(new Point((short)((long)m.LParam & 0xFFFF), (short)(((long)m.LParam >> 16) & 0xFFFF)));
+                if (p.Y < _cap && HitButton(p) < 0) { m.Result = (IntPtr)HTTRANSPARENT; return; } // the form makes it a caption / resize edge
+            }
+            base.WndProc(ref m);
+        }
+
+        protected override void OnMouseMove(MouseEventArgs e) { int h = HitButton(e.Location); if (h != _hot) { _hot = h; Invalidate(new Rectangle(0, 0, Width, _cap)); } base.OnMouseMove(e); }
+        protected override void OnMouseLeave(EventArgs e) { _hot = -1; _down = -1; Invalidate(); base.OnMouseLeave(e); }
+        protected override void OnMouseDown(MouseEventArgs e) { _down = HitButton(e.Location); Invalidate(); base.OnMouseDown(e); }
+        protected override void OnMouseUp(MouseEventArgs e)
+        {
+            int h = HitButton(e.Location), d = _down;
+            _down = -1;
+            Invalidate();
+            if (e.Button == MouseButtons.Left && h >= 0 && h == d && _form != null)
+            {
+                if (h == 0) _form.WindowState = FormWindowState.Minimized;
+                else if (h == 1) _form.WindowState = _form.WindowState == FormWindowState.Maximized ? FormWindowState.Normal : FormWindowState.Maximized;
+                else _form.Close();
+            }
+            base.OnMouseUp(e);
+        }
+
         protected override void OnPaint(PaintEventArgs e)
         {
             var g = e.Graphics;
@@ -307,16 +388,20 @@ namespace OfficeToPdf
                        Ui.TitleBar, Color.FromArgb(0xF3, 0xFB, 0xFD), LinearGradientMode.Horizontal))
                 g.FillRectangle(grad, 0, 0, Width, Height);
             g.SmoothingMode = SmoothingMode.AntiAlias;
-            // soft background blobs
+            // soft background blobs (they run up into the title bar)
             using (var b1 = new SolidBrush(Color.FromArgb(28, Ui.Indigo)))
-                g.FillEllipse(b1, Width - Ui.S(230), -Ui.S(70), Ui.S(240), Ui.S(170));
+                g.FillEllipse(b1, Width - Ui.S(260), -Ui.S(70), Ui.S(270), Ui.S(170) + _cap);
             using (var b2 = new SolidBrush(Color.FromArgb(24, Ui.Cyan)))
-                g.FillEllipse(b2, Width - Ui.S(120), Ui.S(20), Ui.S(200), Ui.S(140));
+                g.FillEllipse(b2, Width - Ui.S(130), Ui.S(10), Ui.S(210), Ui.S(140) + _cap);
+            using (var b3 = new SolidBrush(Color.FromArgb(16, Ui.Blue)))
+                g.FillEllipse(b3, Width / 2 - Ui.S(60), Height - Ui.S(46), Ui.S(320), Ui.S(120));
             using (var line = new Pen(Color.FromArgb(0xDF, 0xE7, 0xF3)))
                 g.DrawLine(line, 0, Height - 1, Width, Height - 1);
 
+            if (_cap > 0) PaintCaption(g);
+
             // logo tile with a soft blue glow
-            var tile = new RectangleF(Ui.S(20), Ui.S(14), Ui.S(62), Ui.S(62));
+            var tile = new RectangleF(Ui.S(20), _cap + Ui.S(14), Ui.S(62), Ui.S(62));
             using (var glow = Ui.Round(new RectangleF(tile.X + Ui.S(2), tile.Y + Ui.S(5), tile.Width - Ui.S(4), tile.Height), Ui.S(16)))
             using (var gb = new SolidBrush(Color.FromArgb(40, Ui.Blue)))
                 g.FillPath(gb, glow);
@@ -327,7 +412,7 @@ namespace OfficeToPdf
             using (var f = new Font(Ui.FontName, 9f, FontStyle.Bold))
             {
                 var sz = TextRenderer.MeasureText(ver, f);
-                var pill = new RectangleF(Width - Ui.S(20) - sz.Width - Ui.S(16), Ui.S(20), sz.Width + Ui.S(16), Ui.S(26));
+                var pill = new RectangleF(Width - Ui.S(20) - sz.Width - Ui.S(16), _cap + Ui.S(20), sz.Width + Ui.S(16), Ui.S(26));
                 using (var pp = Ui.Round(pill, pill.Height / 2))
                 using (var pb = new SolidBrush(Color.White))
                 using (var pen = new Pen(Color.FromArgb(0xDB, 0xEA, 0xFE)))
@@ -337,6 +422,115 @@ namespace OfficeToPdf
                 }
                 TextRenderer.DrawText(g, ver, f, Rectangle.Round(pill), Ui.Blue,
                     TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine);
+            }
+        }
+
+        private void PaintCaption(Graphics g)
+        {
+            bool active = _form == null || Form.ActiveForm == _form;
+            Color fg = active ? Ui.Text : Color.FromArgb(0x8A, 0x94, 0xA6);
+            Ui.DrawLogo(g, new RectangleF(Ui.S(12), (_cap - Ui.S(16)) / 2f, Ui.S(16), Ui.S(16)));
+            using (var f = new Font(Ui.FontName, 9f))
+                TextRenderer.DrawText(g, _form?.Text ?? "", f, new Rectangle(Ui.S(36), 0, Math.Max(1, ButtonsLeft - Ui.S(44)), _cap), fg,
+                    TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.EndEllipsis | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix);
+
+            var old = g.SmoothingMode;
+            g.SmoothingMode = SmoothingMode.None;
+            for (int k = 0; k < 3; k++)
+            {
+                var r = ButtonRect(k);
+                if (r.IsEmpty) continue;
+                bool hot = _hot == k, down = _down == k && hot;
+                if (hot)
+                {
+                    Color bg = k == 2 ? (down ? Color.FromArgb(0xB0, 0x26, 0x19) : Color.FromArgb(0xC4, 0x2B, 0x1C))
+                                      : Color.FromArgb(down ? 34 : 20, 0x1E, 0x3A, 0x8A);
+                    using (var b = new SolidBrush(bg)) g.FillRectangle(b, r);
+                }
+                Color gc = hot && k == 2 ? Color.White : fg;
+                int s = Ui.S(10), cx = r.Left + r.Width / 2, cy = r.Top + r.Height / 2;
+                using (var pen = new Pen(gc, Math.Max(1f, Ui.K)))
+                {
+                    if (k == 0) g.DrawLine(pen, cx - s / 2, cy, cx + s / 2, cy);
+                    else if (k == 1)
+                    {
+                        if (_form != null && _form.WindowState == FormWindowState.Maximized)
+                        {
+                            int d = Ui.S(2);
+                            g.DrawRectangle(pen, cx - s / 2, cy - s / 2 + d, s - d, s - d);
+                            g.DrawLines(pen, new[] { new Point(cx - s / 2 + d, cy - s / 2 + d), new Point(cx - s / 2 + d, cy - s / 2), new Point(cx + s / 2, cy - s / 2), new Point(cx + s / 2, cy + s / 2 - d), new Point(cx + s / 2 - d, cy + s / 2 - d) });
+                        }
+                        else g.DrawRectangle(pen, cx - s / 2, cy - s / 2, s, s);
+                    }
+                    else
+                    {
+                        g.SmoothingMode = SmoothingMode.AntiAlias;
+                        g.DrawLine(pen, cx - s / 2, cy - s / 2, cx + s / 2, cy + s / 2);
+                        g.DrawLine(pen, cx + s / 2, cy - s / 2, cx - s / 2, cy + s / 2);
+                        g.SmoothingMode = SmoothingMode.None;
+                    }
+                }
+            }
+            g.SmoothingMode = old;
+        }
+    }
+
+    /// <summary>
+    /// Removes the system caption (WM_NCCALCSIZE) while keeping the resize borders, DWM shadow and rounded
+    /// corners, and turns the header's caption strip into a draggable title bar (WM_NCHITTEST).
+    /// Windows only; under other runtimes the header still draws the strip.
+    /// </summary>
+    internal sealed class WindowChrome : NativeWindow
+    {
+        private readonly Form _form;
+        private readonly HeaderPanel _header;
+
+        [StructLayout(LayoutKind.Sequential)] private struct RECT { public int Left, Top, Right, Bottom; }
+        [DllImport("user32.dll")] private static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, uint flags);
+        [DllImport("user32.dll")] private static extern int GetSystemMetrics(int i);
+
+        private WindowChrome(Form f, HeaderPanel h) { _form = f; _header = h; }
+
+        public static bool Attach(Form f, HeaderPanel h)
+        {
+            if (Type.GetType("Mono.Runtime") != null || Environment.OSVersion.Platform != PlatformID.Win32NT) return false;
+            var c = new WindowChrome(f, h);
+            void Hook()
+            {
+                c.AssignHandle(f.Handle);
+                SetWindowPos(f.Handle, IntPtr.Zero, 0, 0, 0, 0, 0x0020 | 0x0002 | 0x0001 | 0x0004); // FRAMECHANGED|NOMOVE|NOSIZE|NOZORDER
+            }
+            if (f.IsHandleCreated) Hook(); else f.HandleCreated += (s, e) => Hook();
+            f.HandleDestroyed += (s, e) => c.ReleaseHandle();
+            return true;
+        }
+
+        protected override void WndProc(ref Message m)
+        {
+            const int WM_NCCALCSIZE = 0x83, WM_NCHITTEST = 0x84;
+            if (m.Msg == WM_NCCALCSIZE && m.WParam != IntPtr.Zero)
+            {
+                var r = (RECT)Marshal.PtrToStructure(m.LParam, typeof(RECT));
+                int top = r.Top;
+                base.WndProc(ref m);
+                r = (RECT)Marshal.PtrToStructure(m.LParam, typeof(RECT));
+                r.Top = top;
+                if (_form.WindowState == FormWindowState.Maximized)
+                    r.Top += GetSystemMetrics(33) + GetSystemMetrics(92); // SM_CYFRAME + SM_CXPADDEDBORDER
+                Marshal.StructureToPtr(r, m.LParam, false);
+                m.Result = IntPtr.Zero;
+                return;
+            }
+            base.WndProc(ref m);
+            if (m.Msg == WM_NCHITTEST && (int)m.Result == 1) // HTCLIENT
+            {
+                var p = _form.PointToClient(new Point((short)((long)m.LParam & 0xFFFF), (short)(((long)m.LParam >> 16) & 0xFFFF)));
+                int edge = Ui.S(6);
+                bool sizable = _form.FormBorderStyle == FormBorderStyle.Sizable || _form.FormBorderStyle == FormBorderStyle.SizableToolWindow;
+                if (sizable && _form.WindowState == FormWindowState.Normal && p.Y < edge)
+                    m.Result = (IntPtr)(p.X < edge * 2 ? 13 : p.X > _form.ClientSize.Width - edge * 2 ? 14 : 12); // HTTOPLEFT/HTTOPRIGHT/HTTOP
+                else if (p.Y < _header.CaptionHeight && p.X < _header.ButtonsLeft)
+                    m.Result = (IntPtr)2; // HTCAPTION: drag, double-click to maximise, system menu
             }
         }
     }

@@ -44,6 +44,7 @@ namespace OfficeToPdf
             int S(int v) => Ui.S(v);
 
             _header = new HeaderPanel("Chuyển sang PDF", "Đang khởi động Word/Excel...") { Width = W };
+            _header.UseCustomChrome(this);
 
             var body = new Panel { Dock = DockStyle.Fill, BackColor = Ui.Bg, Padding = new Padding(S(16), S(14), S(16), S(14)) };
             _bar.Dock = DockStyle.Top;

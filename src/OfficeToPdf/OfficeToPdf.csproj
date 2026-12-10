@@ -8,7 +8,7 @@
     <PlatformTarget>AnyCPU</PlatformTarget>
     <Prefer32Bit>false</Prefer32Bit>
     <ApplicationIcon>..\..\assets\app.ico</ApplicationIcon>
-    <Version>2.2.0</Version>
+    <Version>2.3.0</Version>
     <Product>Office Pi</Product>
     <Company>Office Pi</Company>
     <GenerateAssemblyInfo>true</GenerateAssemblyInfo>

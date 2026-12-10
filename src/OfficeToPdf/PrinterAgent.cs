@@ -207,6 +207,7 @@ namespace OfficeToPdf
             int W = ClientSize.Width;
 
             var header = new HeaderPanel(VirtualPrinter.PrinterName, "Bản in đã sẵn sàng. Đặt tên và chọn nơi lưu file PDF.") { Width = W };
+            header.UseCustomChrome(this);
 
             var host = new Panel { Dock = DockStyle.Fill, BackColor = Ui.Bg, Padding = new Padding(S(16), S(16), S(16), S(16)) };
             var card = new CardPanel();

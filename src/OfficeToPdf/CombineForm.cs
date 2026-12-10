@@ -67,6 +67,7 @@ namespace OfficeToPdf
                 printMode ? "Kéo thả để sắp xếp thứ tự in  •  File Word/Excel tự chuyển sang PDF  •  Không cần mở phần mềm đọc PDF"
                           : "Kéo thả để sắp xếp thứ tự  •  Kéo thêm file từ Explorer vào danh sách  •  File Word/Excel tự chuyển sang PDF");
             header.Width = W;
+            header.UseCustomChrome(this);
 
             // ----- file list (card) -----
             var listHost = new Panel { Dock = DockStyle.Fill, BackColor = Ui.Bg, Padding = new Padding(S(16), S(16), S(4), S(12)) };

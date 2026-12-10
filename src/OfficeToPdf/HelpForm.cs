@@ -27,7 +27,7 @@ namespace OfficeToPdf
             new NavItem(NavIcon.Print, "In PDF", "Chọn trang, khổ giấy, 2 mặt", "Mở In PDF...", "--print"),
             new NavItem(NavIcon.Printer, "Hufuda Printer", "Máy in ảo ra file PDF", "Cài lại máy in ảo...", "--install-printer"),
             new NavItem(NavIcon.Help, "Lưu ý & sự cố", "Khi không chạy như mong đợi", null, null),
-            new NavItem(NavIcon.Info, "Giới thiệu", "Phiên bản, góp ý", "Gửi góp ý...", FeedbackForm),
+            new NavItem(NavIcon.Info, "Giới thiệu", "Phiên bản, góp ý", null, null),
         };
 
         public HelpForm()
@@ -45,6 +45,7 @@ namespace OfficeToPdf
             int S(int v) => Ui.S(v);
 
             var header = new HeaderPanel("Office Pi", "Chuyển, gộp và in PDF chỉ với chuột phải · Máy in ảo Hufuda Printer") { Width = W };
+            header.UseCustomChrome(this);
 
             _nav = new NavPanel(Pages) { Dock = DockStyle.Left, Width = S(256) };
             _nav.SelectedChanged += (s, e) => ShowPage(_nav.Selected);
@@ -101,10 +102,66 @@ namespace OfficeToPdf
             var url = e.Url.ToString();
             if (url.StartsWith("about:", StringComparison.OrdinalIgnoreCase)) return;
             e.Cancel = true;
-            if (url.StartsWith("app:", StringComparison.OrdinalIgnoreCase))
+            if (url.StartsWith("app:send-feedback", StringComparison.OrdinalIgnoreCase))
+                SendFeedback();
+            else if (url.StartsWith("app:", StringComparison.OrdinalIgnoreCase))
                 Launch("--" + url.Substring(4).Trim('/'));
             else if (url.StartsWith("http", StringComparison.OrdinalIgnoreCase) || url.StartsWith("mailto:", StringComparison.OrdinalIgnoreCase))
                 try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); } catch { }
+        }
+
+        private bool _sending;
+
+        /// <summary>Reads the text area and posts it to the author's form in the background.</summary>
+        private void SendFeedback()
+        {
+            if (_sending) return;
+            var doc = _web.Document;
+            var box = doc?.GetElementById("fb");
+            string text = box?.GetAttribute("value") ?? "";
+            if (string.IsNullOrWhiteSpace(text)) { Note("Anh chị nhập nội dung góp ý trước khi gửi nhé.", "#E08A00"); box?.Focus(); return; }
+            _sending = true;
+            Note("Đang gửi...", "#6B7788");
+            _status.Text = "Đang gửi góp ý...";
+            _status.Dot = Ui.Warn;
+            var t = new System.Threading.Thread(() =>
+            {
+                Exception err = null;
+                try { Feedback.Send(text); } catch (Exception ex) { err = ex; }
+                try
+                {
+                    BeginInvoke((Action)(() =>
+                    {
+                        _sending = false;
+                        if (err == null)
+                        {
+                            var b = _web.Document?.GetElementById("fb");
+                            if (b != null) b.SetAttribute("value", "");
+                            Note("✓ Đã gửi. Cảm ơn anh chị đã góp ý!", "#1F9D55");
+                            _status.Text = "Đã gửi góp ý";
+                            _status.Dot = Ui.Ok;
+                        }
+                        else
+                        {
+                            Note("✘ Chưa gửi được. Kiểm tra mạng rồi bấm gửi lại.", "#D64545");
+                            _status.Text = "Gửi góp ý không thành công";
+                            _status.Dot = Ui.Error;
+                            ErrorBox.Show(this, "Gửi góp ý", err.Message +
+                                "\r\n\r\nNội dung góp ý vẫn còn trong ô nhập. Có thể gửi lại sau, hoặc gửi email tới " + Feedback.Mail + ".", err);
+                        }
+                    }));
+                }
+                catch (InvalidOperationException) { }
+            }) { IsBackground = true, Name = "feedback" };
+            t.Start();
+        }
+
+        private void Note(string text, string color)
+        {
+            var n = _web.Document?.GetElementById("fbmsg");
+            if (n == null) return;
+            n.InnerText = text;
+            n.Style = "color:" + color;
         }
 
         internal static string PageHtml(int i, string version)
@@ -147,14 +204,16 @@ namespace OfficeToPdf
  .btn { display: inline-block; background: #3B82F6; color: #fff; text-decoration: none; padding: 6px 18px; border-radius: 18px; font-weight: 600; font-size: 13px; }
  a { color: #2563EB; }
  .card h2:first-child { margin-top: 0; }
+ textarea { width: 100%; box-sizing: border-box; border: 1px solid #D6DCE4; border-radius: 10px; padding: 10px 12px; font: 14px 'Segoe UI', Arial, sans-serif; color: #1B1F24; resize: vertical; margin: 4px 0 10px; }
+ textarea:focus { border-color: #3B82F6; outline: none; }
+ .fbrow { margin-bottom: 4px; }
+ .fbrow .btn { padding: 7px 22px; font-size: 14px; }
+ .fbnote { margin-left: 14px; font-size: 12px; color: #6B7788; }
  .btn2 { display: inline-block; background: #fff; color: #1E3A8A; border: 1px solid #D6DCE4; text-decoration: none; padding: 5px 18px; border-radius: 8px; font-weight: 600; font-size: 13px; }
  .muted { color: #6B7788; font-size: 12px; }
 ";
 
-        internal const string FeedbackMail = "kingdom2249@gmail.com";
-        internal const string FeedbackForm = "https://forms.gle/s9o4k8mr3eGEXiTY6";
-
-        private static readonly string About = @"<table class='about'><tr><td class='k'>Phần mềm</td><td><b>Office Pi</b> (tên cũ: Office to PDF)</td></tr><tr><td class='k'>Phiên bản</td><td>{VER}</td></tr><tr><td class='k'>Ngày build</td><td>{BUILD}</td></tr><tr><td class='k'>Tác giả</td><td><b>Hufuda</b></td></tr><tr><td class='k'>Yêu cầu</td><td>Windows 10/11, Microsoft Office 2010 trở lên (để chuyển Word/Excel)</td></tr></table><div class='tip'>Có lỗi: chụp màn hình hộp thoại lỗi gửi Claude, hoặc bấm <b>Copy chi tiết</b> rồi dán vào khung chat. File log <i>OfficeToPdf.log</i> nằm cạnh file chương trình.</div></div><div class='card'><h2>Góp ý</h2><p>Anh chị thấy lỗi, muốn thêm chức năng hay có ý tưởng hay? Gửi cho tác giả qua:</p><table class='about'><tr><td class='k'>Email</td><td><a href='mailto:" + FeedbackMail + @"?subject=G%C3%B3p%20%C3%BD%20Office%20Pi'>" + FeedbackMail + @"</a></td></tr><tr><td class='k'>Form góp ý</td><td><a href='" + FeedbackForm + @"'>" + FeedbackForm.Replace("https://", "") + @"</a></td></tr></table><p><a class='btn' href='" + FeedbackForm + @"'>Mở form góp ý</a> &nbsp; <a class='btn2' href='mailto:" + FeedbackMail + @"?subject=G%C3%B3p%20%C3%BD%20Office%20Pi'>Gửi email</a></p>";
+        private static readonly string About = @"<table class='about'><tr><td class='k'>Phần mềm</td><td><b>Office Pi</b> (tên cũ: Office to PDF)</td></tr><tr><td class='k'>Phiên bản</td><td>{VER}</td></tr><tr><td class='k'>Ngày build</td><td>{BUILD}</td></tr><tr><td class='k'>Tác giả</td><td><b>Hufuda</b></td></tr><tr><td class='k'>Yêu cầu</td><td>Windows 10/11, Microsoft Office 2010 trở lên (để chuyển Word/Excel)</td></tr></table><div class='tip'>Có lỗi: chụp màn hình hộp thoại lỗi gửi Claude, hoặc bấm <b>Copy chi tiết</b> rồi dán vào khung chat. File log <i>OfficeToPdf.log</i> nằm cạnh file chương trình.</div></div><div class='card'><h2>Góp ý</h2><textarea id='fb' rows='4' placeholder='Viết góp ý ở đây...'></textarea><div class='fbrow'><a class='btn' id='fbsend' href='app:send-feedback'>Gửi góp ý</a><span id='fbmsg' class='fbnote'>Lỗi, ý tưởng, chức năng cần thêm... gửi thẳng cho tác giả.</span></div>";
 
         private static readonly string[] Sections =
         {

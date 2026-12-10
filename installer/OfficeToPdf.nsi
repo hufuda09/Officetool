@@ -8,7 +8,7 @@ RequestExecutionLevel user
 
 !define APPNAME   "Office Pi"
 !ifndef VERSION
-  !define VERSION "2.0.0"
+  !define VERSION "2.1.0"
 !endif
 !define CLSID     "{CCE93035-63DF-4C6E-AA2E-695D0944A668}"
 !define PROGID    "OfficeToPdf.Addin"

@@ -24,7 +24,7 @@ namespace OfficeToPdf
             new NavItem(NavIcon.Ribbon, "Trong Word / Excel", "Nút PDF nhanh trên ribbon", null, null),
             new NavItem(NavIcon.Convert, "Chuyển sang PDF", "Chuột phải file, cả thư mục", "Chọn file để chuyển...", "--pick"),
             new NavItem(NavIcon.Combine, "Gộp PDF", "Nhiều file thành 1, có bookmark", "Mở Gộp PDF...", "--combine"),
-            new NavItem(NavIcon.Print, "In PDF", "Chọn trang, khổ giấy, 2 mặt", "Mở In PDF...", "--print"),
+            new NavItem(NavIcon.Print, "In PDF", "Chọn trang, khổ giấy, in tùy biến", "Mở In PDF...", "--print"),
             new NavItem(NavIcon.Printer, "Hufuda Printer", "Máy in ảo ra file PDF", "Cài lại máy in ảo...", "--install-printer"),
             new NavItem(NavIcon.Help, "Lưu ý & sự cố", "Khi không chạy như mong đợi", null, null),
             new NavItem(NavIcon.Info, "Giới thiệu", "Phiên bản, góp ý", null, null),
@@ -259,8 +259,10 @@ namespace OfficeToPdf
 <tr><td class='k'>Tỉ lệ</td><td><b>Fit to printer margins</b>: thu/phóng vừa vùng in (nên dùng). <b>None</b>: giữ nguyên 100%, căn giữa tờ giấy; phần vượt khổ giấy bị cắt.</td></tr>
 <tr><td class='k'>Số bản · In 2 mặt</td><td>Số bản in mỗi file; 2 mặt lật cạnh dài/ngắn (nếu máy in hỗ trợ).</td></tr>
 <tr><td class='k'>In đen trắng</td><td>Chuyển trang sang thang xám trước khi in.</td></tr>
+<tr><td class='k'>Chế độ in</td><td><b>Chuẩn</b>: chữ và nét in sắc nét (nên dùng). <b>Dạng ảnh</b>: in mỗi trang như một tấm ảnh, dùng khi máy in nào đó in sai.</td></tr>
+<tr><td class='k'>In file tùy biến</td><td>Chọn 1 file → <b>In file tùy biến...</b>. Gõ trang cần in, chọn tùy chọn riêng rồi bấm <b>Thêm tùy chọn</b>; lặp lại cho từng nhóm (ví dụ trang 1-2 khổ A3 màu, trang 3- khổ A4 đen trắng 2 mặt). Bấm OK, cột Trang in hiện <b>In tùy biến</b>. Mỗi nhóm in thành một lệnh in riêng.</td></tr>
 </table>
-<p>Trang ngang/dọc được xoay tự động. Mỗi file là một lệnh in riêng nên in 2 mặt không bị dính trang giữa các file. Không cần mở Acrobat/Foxit.</p>
+<p>Trang ngang/dọc được xoay tự động. Mỗi file là một lệnh in riêng nên in 2 mặt không bị dính trang giữa các file. Không cần mở Acrobat/Foxit. In xong cửa sổ vẫn mở để in tiếp.</p>
 <div class='tip'>Ví dụ: in bản vẽ A3 thu nhỏ ra giấy A4 → chọn <b>A4</b> + <b>Fit</b>. In đúng tỉ lệ bản vẽ → chọn khổ đúng + <b>None</b>.</div>
 <p><a class='btn' href='app:print'>Mở In PDF...</a></p>",
             @"<ol>

@@ -30,7 +30,8 @@ namespace OfficeToPdf
         private readonly ListView _list = new ListView();
         private readonly RoundButton _up = new RoundButton(), _down = new RoundButton(), _add = new RoundButton(),
                                      _remove = new RoundButton(), _sort = new RoundButton(), _browse = new RoundButton(),
-                                     _combine = new RoundButton("", true), _cancel = new RoundButton(), _pages = new RoundButton();
+                                     _combine = new RoundButton("", true), _cancel = new RoundButton(), _pages = new RoundButton(),
+                                     _customBtn = new RoundButton();
         private readonly TextBox _output = new TextBox();
         private readonly CheckBox _open = new BlueCheck();
         private readonly StatusLabel _status = new StatusLabel();
@@ -42,13 +43,9 @@ namespace OfficeToPdf
 
         // print mode
         private readonly bool _printMode;
-        private readonly ComboBox _printer = new ComboBox(), _duplex = new ComboBox();
-        private readonly NumericUpDown _copies = new NumericUpDown();
-        private readonly Label _copiesLabel = Ui.Label(""), _duplexLabel = Ui.Label("");
-        private PrinterSettings _ps = new PrinterSettings();
-        private readonly ComboBox _paper = new ComboBox();
-        private readonly Label _paperLabel = Ui.Label(""), _scaleLabel = Ui.Label("");
-        private readonly RadioButton _scaleNone = new BlueRadio(), _scaleFit = new BlueRadio();
+        private PrintOptionsPanel _printOpts;
+        // "In tùy biến": page groups with their own options, per file path
+        private readonly Dictionary<string, List<PrintOptions>> _custom = new Dictionary<string, List<PrintOptions>>(StringComparer.OrdinalIgnoreCase);
 
         public CombineForm(WorkQueue queue, Action stopAccepting, bool printMode = false)
         {
@@ -56,8 +53,8 @@ namespace OfficeToPdf
             _stopAccepting = stopAccepting;
             _printMode = printMode;
 
-            Ui.StyleForm(this, printMode ? "In PDF - Office Pi" : "Gộp PDF - Office Pi", 820, printMode ? 650 : 610);
-            MinimumSize = new Size(Ui.S(680), Ui.S(printMode ? 560 : 520));
+            Ui.StyleForm(this, printMode ? "In PDF - Office Pi" : "Gộp PDF - Office Pi", 820, printMode ? 740 : 610);
+            MinimumSize = new Size(Ui.S(680), Ui.S(printMode ? 610 : 520));
             KeyPreview = true;
             TopMost = true;
             int W = ClientSize.Width;
@@ -82,7 +79,7 @@ namespace OfficeToPdf
             if (printMode)
             {
                 _list.Columns.Add("Trang in", S(110));
-                _list.DoubleClick += (s, e) => EditPages();
+                _list.DoubleClick += (s, e) => { if (_list.SelectedItems.Count == 1 && IsCustom(_list.SelectedItems[0])) EditCustom(); else EditPages(); };
             }
             _list.ItemDrag += (s, e) => { if (!_busy) _list.DoDragDrop(SelectedPaths(), DragDropEffects.Move); };
             _list.DragEnter += OnDragOver;
@@ -99,18 +96,18 @@ namespace OfficeToPdf
             int by = S(16);
             SetupButton(side, _up, "▲  Lên", ref by, (s, e) => MoveRows(-1));
             SetupButton(side, _down, "▼  Xuống", ref by, (s, e) => MoveRows(+1));
-            by += S(14);
+            by += S(printMode ? 0 : 14);
             SetupButton(side, _add, "＋  Thêm file...", ref by, (s, e) => AddWithDialog());
             SetupButton(side, _remove, "✕  Bỏ khỏi danh sách", ref by, (s, e) => RemoveSelected());
             SetupButton(side, _sort, "A→Z  Sắp xếp tên", ref by, (s, e) => { SortByName(); _userOrdered = false; });
             if (printMode)
             {
-                by += S(14);
+                SetupButton(side, _customBtn, "⚙  In file tùy biến...", ref by, (s, e) => EditCustom());
                 SetupButton(side, _pages, "#  Chọn trang in...", ref by, (s, e) => EditPages());
             }
 
             // ----- options (card) -----
-            var optHost = new Panel { Dock = DockStyle.Bottom, Height = S(printMode ? 168 : 124), BackColor = Ui.Bg, Padding = new Padding(S(16), 0, S(16), S(16)) };
+            var optHost = new Panel { Dock = DockStyle.Bottom, Height = S(printMode ? 222 : 124), BackColor = Ui.Bg, Padding = new Padding(S(16), 0, S(16), S(16)) };
             optHost.Width = W;
             var opt = new CardPanel();
             opt.SetBounds(S(16), 0, W - S(32), optHost.Height - S(16));
@@ -121,7 +118,12 @@ namespace OfficeToPdf
 
             _browse.SetBounds(cw - S(16) - S(130), S(36), S(130), S(34));
             _browse.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-            if (printMode) BuildPrintOptions(opt, cw);
+            if (printMode)
+            {
+                _printOpts = new PrintOptionsPanel(cw) { Location = new Point(0, S(38)) };
+                _printOpts.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+                opt.Controls.Add(_printOpts);
+            }
             else
             {
                 Row(opt, _outLabel, "Lưu thành", S(38));
@@ -136,8 +138,8 @@ namespace OfficeToPdf
                 _open.Checked = true;
                 _open.SetBounds(S(110), S(78), S(320), S(26));
                 opt.Controls.AddRange(new Control[] { _output, _open });
+                opt.Controls.Add(_browse);
             }
-            opt.Controls.Add(_browse);
             _open.BackColor = Color.Transparent;
             optHost.Controls.Add(opt);
             opt.Dock = DockStyle.Fill;
@@ -167,8 +169,10 @@ namespace OfficeToPdf
             Controls.Add(optHost);
             Controls.Add(footer);
             Controls.Add(header);
-            if (printMode) SyncFromSettings(true);
 
+            // Keep the window inside the screen on small / high-DPI laptops.
+            var wa = Screen.FromPoint(Cursor.Position).WorkingArea;
+            if (Height > wa.Height) Height = Math.Max(MinimumSize.Height, wa.Height);
             KeyDown += OnKeyDown;
             FormClosing += (s, e) => { if (_busy) e.Cancel = true; };
             _timer.Tick += (s, e) => PullQueue();
@@ -327,10 +331,11 @@ namespace OfficeToPdf
         {
             bool any = _list.SelectedItems.Count > 0;
             _up.Enabled = _down.Enabled = _remove.Enabled = _pages.Enabled = any && !_busy;
+            _customBtn.Enabled = _list.SelectedItems.Count == 1 && !_busy;
             _combine.Enabled = _list.Items.Count >= 1 && !_busy;
             _add.Enabled = _sort.Enabled = _browse.Enabled = _output.Enabled = !_busy;
-            _printer.Enabled = _copies.Enabled = _open.Enabled = _paper.Enabled = _scaleNone.Enabled = _scaleFit.Enabled = !_busy;
-            _duplex.Enabled = !_busy && CanDuplex();
+            _open.Enabled = !_busy;
+            if (_printOpts != null && _printOpts.Busy != _busy) _printOpts.Busy = _busy;
             _status.Text = _busy ? _status.Text : $"{_list.Items.Count} file";
             if (_busy) _status.Dot = Ui.Warn; else if (_status.Dot == Ui.Warn) _status.Dot = Ui.Ok;
         }
@@ -466,136 +471,49 @@ namespace OfficeToPdf
 
         // ---------------- printing ----------------
 
-        private void BuildPrintOptions(Control opt, int cw)
+        /// <summary>One print job: a file (or a page group of it) with its options.</summary>
+        private sealed class PrintJob
         {
-            int S(int v) => Ui.S(v);
-            int y1 = S(38), y2 = S(78), y3 = S(118);
-
-            // Row 1: printer + Windows printer dialog
-            Row(opt, _outLabel, "Máy in", y1);
-            _printer.SetBounds(S(110), y1 + S(3), cw - S(110) - S(16) - S(130) - S(12), S(28));
-            _printer.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
-            _printer.DropDownStyle = ComboBoxStyle.DropDownList;
-            foreach (string p in PrinterSettings.InstalledPrinters) _printer.Items.Add(p);
-            string def = _ps.PrinterName;
-            if (_printer.Items.Contains(def)) _printer.SelectedItem = def;
-            else if (_printer.Items.Count > 0) _printer.SelectedIndex = 0;
-            _printer.SelectedIndexChanged += (s, e) => { _ps = new PrinterSettings { PrinterName = (string)_printer.SelectedItem }; SyncFromSettings(false); };
-            _browse.Text = "Tùy chọn máy in...";
-            _browse.Click += (s, e) => ShowPrintDialog();
-
-            // Row 2: paper + scaling
-            Row(opt, _paperLabel, "Khổ giấy", y2);
-            _paper.SetBounds(S(110), y2 + S(3), S(220), S(28));
-            _paper.DropDownStyle = ComboBoxStyle.DropDownList;
-            _paper.Items.AddRange(new object[] { "Tự động (theo trang PDF)", "A4", "A3" });
-            _paper.SelectedIndex = 0;
-            Row(opt, _scaleLabel, "Tỉ lệ", y2, 352, 56);
-            _scaleNone.Text = "None (giữ 100%)";
-            _scaleNone.SetBounds(S(410), y2 + S(2), S(150), S(28));
-            _scaleFit.Text = "Fit to printer margins";
-            _scaleFit.SetBounds(S(564), y2 + S(2), S(200), S(28));
-            _scaleFit.Checked = true;
-
-            // Row 3: duplex + copies + grayscale
-            Row(opt, _duplexLabel, "In 2 mặt", y3);
-            _duplex.SetBounds(S(110), y3 + S(3), S(220), S(28));
-            _duplex.DropDownStyle = ComboBoxStyle.DropDownList;
-            _duplex.Items.AddRange(new object[] { "In 1 mặt", "2 mặt - lật cạnh dài", "2 mặt - lật cạnh ngắn" });
-            Row(opt, _copiesLabel, "Số bản", y3, 352, 56);
-            _copies.SetBounds(S(410), y3 + S(3), S(80), S(28));
-            _copies.Minimum = 1;
-            _copies.Maximum = 999;
-            _copies.Value = 1;
-            _copies.BorderStyle = BorderStyle.FixedSingle;
-            _open.Text = "In đen trắng";
-            _open.Checked = false;
-            _open.SetBounds(S(510), y3 + S(2), S(180), S(28));
-
-            foreach (Control c in new Control[] { _printer, _paper, _scaleNone, _scaleFit, _duplex, _copies, _open })
-            {
-                c.Font = Ui.Body;
-                if (c is RadioButton || c is CheckBox) c.BackColor = Color.Transparent;
-                opt.Controls.Add(c);
-            }
-        }
-
-        private bool CanDuplex()
-        {
-            try { return _ps.IsValid && _ps.CanDuplex; } catch { return false; }
-        }
-
-        private void SyncFromSettings(bool selectPrinter)
-        {
-            if (selectPrinter && _printer.Items.Contains(_ps.PrinterName)) _printer.SelectedItem = _ps.PrinterName;
-            bool canDuplex = CanDuplex();
-            _duplex.Enabled = canDuplex && !_busy;
-            switch (canDuplex ? _ps.Duplex : Duplex.Simplex)
-            {
-                case Duplex.Vertical: _duplex.SelectedIndex = 1; break;
-                case Duplex.Horizontal: _duplex.SelectedIndex = 2; break;
-                default: _duplex.SelectedIndex = 0; break;
-            }
-            try { if (!_ps.SupportsColor) { _open.Checked = true; _open.Enabled = false; } else _open.Enabled = !_busy; } catch { }
-        }
-
-        private void ApplyUiToSettings()
-        {
-            _ps.Copies = (short)_copies.Value;
-            _ps.Collate = true;
-            _ps.PrintRange = PrintRange.AllPages;
-            if (_duplex.Enabled)
-                _ps.Duplex = _duplex.SelectedIndex == 1 ? Duplex.Vertical : _duplex.SelectedIndex == 2 ? Duplex.Horizontal : Duplex.Simplex;
-        }
-
-        private void ShowPrintDialog()
-        {
-            ApplyUiToSettings();
-            using (var dlg = new PrintDialog { PrinterSettings = _ps, UseEXDialog = true, AllowSomePages = false, AllowCurrentPage = false })
-            {
-                if (dlg.ShowDialog(this) != DialogResult.OK) return;
-                _ps = dlg.PrinterSettings;
-                _copies.Value = Math.Max(1, Math.Min(999, (int)_ps.Copies));
-                SyncFromSettings(true);
-            }
+            public int File;          // index in the file list
+            public PrintOptions Options;
+            public string Pages;
         }
 
         private void StartPrint()
         {
             if (_list.Items.Count == 0) return;
-            if (_printer.SelectedItem == null) { MessageBox.Show(this, "Máy tính chưa cài máy in nào.", Text); return; }
-            ApplyUiToSettings();
-            if (!_ps.IsValid) { MessageBox.Show(this, "Không tìm thấy máy in: " + _ps.PrinterName, Text); return; }
-
             var files = Paths();
-            var ranges = _list.Items.Cast<ListViewItem>().Select(i => i.SubItems[4].Text).ToList();
-            var settings = (PrinterSettings)_ps.Clone();
-            bool gray = _open.Checked;
-            var paper = (PdfPrinter.PaperChoice)_paper.SelectedIndex;
-            bool fit = _scaleFit.Checked;
-            if (paper != PdfPrinter.PaperChoice.Auto && PdfPrinter.FindPaper(settings, paper) == null)
+            var jobs = new List<PrintJob>();
+            PrintOptions common = null;
+            for (int i = 0; i < files.Count; i++)
             {
-                MessageBox.Show(this, $"Máy in \"{settings.PrinterName}\" không có khổ {paper}. Anh chọn máy in khác hoặc chọn khổ Tự động.",
-                    Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                return;
+                if (_custom.TryGetValue(files[i], out var groups) && groups.Count > 0)
+                {
+                    foreach (var g in groups) jobs.Add(new PrintJob { File = i, Options = g.Clone(), Pages = g.Pages });
+                    continue;
+                }
+                if (common == null && (common = _printOpts.GetOptions(this, Text)) == null) return;
+                jobs.Add(new PrintJob { File = i, Options = common, Pages = _list.Items[i].SubItems[4].Text });
             }
             _busy = true;
             _printError = null;
             _status.Dot = Ui.Warn;
             UpdateButtons();
             _list.Enabled = false;
+            foreach (ListViewItem it in _list.Items) it.ForeColor = Path.GetExtension((string)it.Tag).Equals(".pdf", StringComparison.OrdinalIgnoreCase) ? Ui.Text : Ui.Word;
             _status.Text = "Đang chuẩn bị...";
 
-            var worker = new Thread(() => PrintAll(files, ranges, settings, gray, paper, fit)) { IsBackground = true, Name = "print" };
+            var worker = new Thread(() => PrintAll(files, jobs)) { IsBackground = true, Name = "print" };
             worker.SetApartmentState(ApartmentState.STA);
             worker.Start();
         }
 
-        private void PrintAll(List<string> files, List<string> ranges, PrinterSettings settings, bool gray, PdfPrinter.PaperChoice paper, bool fit)
+        private void PrintAll(List<string> files, List<PrintJob> jobs)
         {
             string temp = Path.Combine(Path.GetTempPath(), "OfficeToPdf_" + Guid.NewGuid().ToString("N"));
             Converter conv = null;
             var errors = new List<string>();
+            var printers = new List<string>();
             int printedFiles = 0, printedPages = 0;
             try
             {
@@ -603,6 +521,7 @@ namespace OfficeToPdf
                 {
                     string f = files[i], name = Path.GetFileName(f);
                     int n = i + 1;
+                    var mine = jobs.Where(j => j.File == i).ToList();
                     try
                     {
                         string pdf = f;
@@ -615,21 +534,31 @@ namespace OfficeToPdf
                             conv.Convert(f, pdf);
                         }
 
-                        // Windows' PDF engine is used from an MTA thread (it is async/agile).
-                        int pages = 0; Exception err = null;
-                        var t = new Thread(() =>
+                        int pages = 0;
+                        for (int k = 0; k < mine.Count; k++)
                         {
-                            try
+                            var job = mine[k];
+                            string part = mine.Count > 1 ? $" (nhóm {k + 1}/{mine.Count})" : "";
+                            string jobName = mine.Count > 1 ? $"{name} - nhóm {k + 1}" : name;
+                            // Printing runs on its own MTA thread (the Windows PDF fallback is async/agile).
+                            int got = 0; Exception err = null;
+                            var t = new Thread(() =>
                             {
-                                pages = PdfPrinter.Print(pdf, name, settings, gray, paper, fit, ranges[n - 1],
-                                    (p, c) => UI(() => _status.Text = $"({n}/{files.Count}) Đang in {name}: trang {p + 1}/{c}"));
-                            }
-                            catch (Exception ex) { err = ex; }
-                        }) { IsBackground = true };
-                        t.SetApartmentState(ApartmentState.MTA);
-                        t.Start();
-                        t.Join();
-                        if (err != null) throw err;
+                                try
+                                {
+                                    got = PdfPrinter.Print(pdf, jobName, job.Options, job.Pages,
+                                        (p, c) => UI(() => _status.Text = $"({n}/{files.Count}) Đang in {name}{part}: trang {p + 1}/{c}"));
+                                }
+                                catch (Exception ex) { err = ex; }
+                            }) { IsBackground = true };
+                            t.SetApartmentState(ApartmentState.MTA);
+                            t.Start();
+                            t.Join();
+                            if (err != null) throw mine.Count > 1 ? new Exception($"Nhóm {k + 1} (trang {job.Pages}): {err.Message}", err) : err;
+                            pages += got;
+                            string pn = job.Options.Settings.PrinterName;
+                            if (!printers.Contains(pn)) printers.Add(pn);
+                        }
                         printedFiles++;
                         printedPages += pages;
                         _list.BeginInvoke((Action)(() => MarkRow(f, true)));
@@ -639,7 +568,8 @@ namespace OfficeToPdf
                         string msg = ex is TypeLoadException || ex is FileNotFoundException && ex.Message.Contains("Windows")
                             ? "Cần Windows 10 trở lên để in PDF." : ex.Message;
                         errors.Add(name + ": " + msg);
-                        if (_printError == null) _printError = ex;
+                        if (_printError == null) _printError = ex.InnerException ?? ex;
+                        AppLog.Write($"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] In PDF lỗi: {name}: {ex}");
                         _list.BeginInvoke((Action)(() => MarkRow(f, false)));
                     }
                 }
@@ -649,7 +579,26 @@ namespace OfficeToPdf
                 try { conv?.Dispose(); } catch { }
                 try { if (Directory.Exists(temp)) Directory.Delete(temp, true); } catch { }
             }
-            UI(() => PrintFinished(printedFiles, printedPages, settings.PrinterName, errors));
+            UI(() => PrintFinished(printedFiles, printedPages, string.Join("\", \"", printers), errors));
+        }
+
+        private static bool IsCustom(ListViewItem it) => it.SubItems[4].Text.StartsWith(CustomPrintForm.Marker, StringComparison.Ordinal);
+
+        /// <summary>"In file tùy biến": page groups with their own options for the selected file.</summary>
+        private void EditCustom()
+        {
+            if (!_printMode || _busy || _list.SelectedItems.Count != 1) return;
+            var it = _list.SelectedItems[0];
+            string path = (string)it.Tag;
+            _custom.TryGetValue(path, out var current);
+            using (var f = new CustomPrintForm(it.SubItems[1].Text, current, _printOpts.Peek()))
+            {
+                if (f.ShowDialog(this) != DialogResult.OK) return;
+                var groups = f.Groups;
+                if (groups.Count == 0) { _custom.Remove(path); it.SubItems[4].Text = PageRange.All; return; }
+                _custom[path] = groups;
+                it.SubItems[4].Text = groups.Count == 1 ? CustomPrintForm.Marker : $"{CustomPrintForm.Marker} ({groups.Count} nhóm)";
+            }
         }
 
         /// <summary>Asks which pages to print for the selected file(s).</summary>
@@ -658,10 +607,10 @@ namespace OfficeToPdf
             if (!_printMode || _busy || _list.SelectedItems.Count == 0) return;
             var sel = _list.SelectedItems.Cast<ListViewItem>().ToList();
             string label = sel.Count == 1 ? sel[0].SubItems[1].Text : $"Áp dụng cho {sel.Count} file đang chọn";
-            using (var f = new PageRangeForm(label, sel[0].SubItems[4].Text))
+            using (var f = new PageRangeForm(label, IsCustom(sel[0]) ? PageRange.All : sel[0].SubItems[4].Text))
             {
                 if (f.ShowDialog(this) != DialogResult.OK) return;
-                foreach (var it in sel) it.SubItems[4].Text = f.Value;
+                foreach (var it in sel) { it.SubItems[4].Text = f.Value; _custom.Remove((string)it.Tag); }
             }
         }
 
@@ -678,13 +627,14 @@ namespace OfficeToPdf
             _busy = false;
             _list.Enabled = true;
             UpdateButtons();
-            SyncFromSettings(false);
-            string summary = $"Đã gửi {files} file ({pages} trang) tới máy in \"{printer}\".";
+            string summary = files == 0 ? "Chưa in được file nào." : $"Đã gửi {files} file ({pages} trang) tới máy in \"{printer}\".";
             _status.Text = summary;
             if (errors.Count == 0)
             {
-                MessageBox.Show(this, summary, Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
-                Close();
+                // The window stays open so the same files can be printed again or with other options.
+                _status.Dot = Ui.Ok;
+                MessageBox.Show(this, summary + "\r\n\r\nCửa sổ In PDF vẫn mở, anh có thể in tiếp hoặc bấm Đóng.", Text,
+                    MessageBoxButtons.OK, MessageBoxIcon.Information);
             }
             else
             {

@@ -8,7 +8,7 @@ RequestExecutionLevel user
 
 !define APPNAME   "Office Pi"
 !ifndef VERSION
-  !define VERSION "2.3.0"
+  !define VERSION "2.4.0"
 !endif
 !define CLSID     "{CCE93035-63DF-4C6E-AA2E-695D0944A668}"
 !define PROGID    "OfficeToPdf.Addin"
@@ -177,6 +177,12 @@ Section "Office Pi (bắt buộc)" SecMain
   File "..\build\OfficeToPdf\*.dll"
   File "..\build\OfficePdfAddin\OfficePdfAddin.dll"
   File "..\README.md"
+  ; PDFium (PDF engine used for printing), one copy per process bitness
+  SetOutPath "$INSTDIR\x64"
+  File "..\build\OfficeToPdf\x64\pdfium.dll"
+  SetOutPath "$INSTDIR\x86"
+  File "..\build\OfficeToPdf\x86\pdfium.dll"
+  SetOutPath "$INSTDIR"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
 
   StrCpy $0 "$INSTDIR\OfficePdfAddin.dll"
@@ -263,6 +269,10 @@ Section "Uninstall"
   Delete "$INSTDIR\OfficeToPdf.exe.config"
   Delete "$INSTDIR\README.md"
   Delete "$INSTDIR\Uninstall.exe"
+  Delete "$INSTDIR\x64\pdfium.dll"
+  Delete "$INSTDIR\x86\pdfium.dll"
+  RMDir "$INSTDIR\x64"
+  RMDir "$INSTDIR\x86"
   RMDir "$INSTDIR"
   System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'
 SectionEnd

@@ -18,7 +18,7 @@ namespace OfficeToPdf
     internal static class VirtualPrinter
     {
         public const string PrinterName = "Hufuda Printer";
-        public const string PdfDriver = "Microsoft Print to PDF", PsDriver = "Microsoft PS Class Driver";
+        public const string PdfDriver = "Microsoft Print to PDF", PsDriver = "MS Publisher Imagesetter", PsDriverFallback = "Microsoft PS Class Driver";
         public static readonly string GsExe = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "gs", "gswin64c.exe");
         /// <summary>True when jobs go through PostScript + Ghostscript (vector PDF).</summary>
         public static bool UsePostScript => Environment.Is64BitOperatingSystem && File.Exists(GsExe);
@@ -56,6 +56,7 @@ namespace OfficeToPdf
             }
 
             string output;
+            if (install) PaperForms.AddLargeSizes();
             int code = RunPowerShell(install ? InstallScript() : RemoveScript(), out output);
             if (code != 0 && (install || !quiet))
                 ErrorBox.Show(null, (install ? "Cài" : "Gỡ") + " máy in ảo " + PrinterName,
@@ -76,7 +77,13 @@ New-Item -ItemType Directory -Force -Path $dir | Out-Null
 # Users (S-1-5-32-545) may move/delete the PDFs written by the spooler
 & icacls $root /grant '*S-1-5-32-545:(OI)(CI)M' /T /Q | Out-Null
 if ($ps -and -not (Get-PrinterDriver -Name $driver -ErrorAction SilentlyContinue)) {{
-  try {{ Add-PrinterDriver -Name $driver }} catch {{ throw 'Không cài được driver ""Microsoft PS Class Driver"" của Windows: ' + $_.Exception.Message }}
+  # In-box PostScript driver with custom page sizes (colour, up to 864 x 1105 mm = A1); fall back to the PS class driver (A4/Letter only)
+  try {{ Add-PrinterDriver -Name $driver }} catch {{
+    $driver = {Q(PsDriverFallback)}
+    if (-not (Get-PrinterDriver -Name $driver -ErrorAction SilentlyContinue)) {{
+      try {{ Add-PrinterDriver -Name $driver }} catch {{ throw 'Không cài được driver PostScript của Windows: ' + $_.Exception.Message }}
+    }}
+  }}
 }}
 if (-not (Get-PrinterDriver -Name $driver -ErrorAction SilentlyContinue)) {{
   try {{ Enable-WindowsOptionalFeature -Online -FeatureName 'Printing-PrintToPDFServices-Features' -All -NoRestart | Out-Null }} catch {{ }}
@@ -144,6 +151,45 @@ Remove-Item -Recurse -Force {Q(RootDir)} -ErrorAction SilentlyContinue
             }
             catch { }
             return false;
+        }
+    }
+
+    /// <summary>
+    /// Adds the ISO A-sizes Windows lacks (A1, A2, A0) as printer forms so PostScript drivers with
+    /// custom page sizes list them (AutoCAD, etc.). Needs administrator rights; existing forms are kept.
+    /// </summary>
+    internal static class PaperForms
+    {
+        [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential, CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+        private struct FORM_INFO_1
+        {
+            public uint Flags;
+            public string Name;
+            public int Width, Height;                       // thousandths of a millimetre
+            public int Left, Top, Right, Bottom;            // imageable area
+        }
+
+        [System.Runtime.InteropServices.DllImport("winspool.drv", CharSet = System.Runtime.InteropServices.CharSet.Unicode, SetLastError = true)]
+        private static extern bool OpenPrinter(string name, out IntPtr h, IntPtr defaults);
+        [System.Runtime.InteropServices.DllImport("winspool.drv", SetLastError = true)]
+        private static extern bool ClosePrinter(IntPtr h);
+        [System.Runtime.InteropServices.DllImport("winspool.drv", CharSet = System.Runtime.InteropServices.CharSet.Unicode, SetLastError = true)]
+        private static extern bool AddForm(IntPtr h, int level, ref FORM_INFO_1 form);
+
+        public static void AddLargeSizes()
+        {
+            IntPtr h;
+            try { if (!OpenPrinter(null, out h, IntPtr.Zero)) return; } catch { return; }
+            try
+            {
+                foreach (var (name, w, hgt) in new[] { ("A2", 420, 594), ("A1", 594, 841), ("A0", 841, 1189) })
+                {
+                    var f = new FORM_INFO_1 { Flags = 0, Name = name, Width = w * 1000, Height = hgt * 1000, Right = w * 1000, Bottom = hgt * 1000 };
+                    AddForm(h, 1, ref f); // fails with ERROR_FILE_EXISTS when Windows already has it - fine
+                }
+            }
+            catch { }
+            finally { ClosePrinter(h); }
         }
     }
 }

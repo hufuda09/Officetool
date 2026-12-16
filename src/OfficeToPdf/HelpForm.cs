@@ -270,7 +270,7 @@ namespace OfficeToPdf
 <li>Chọn máy in <b>Hufuda Printer</b> → chỉnh khổ giấy, hướng giấy như máy in thường → <b>In</b>.</li>
 <li>Bảng <b>Lưu PDF</b> hiện ra: tên file tự lấy theo tên tài liệu, chọn thư mục (nhớ thư mục lần trước), tích <b>Mở file PDF sau khi lưu</b> nếu muốn → <b>Lưu PDF</b>.</li>
 </ol>
-<p>Bản vẽ AutoCAD, Revit... ra PDF giữ nguyên <b>nét vector</b> (phóng to không vỡ), chữ vẫn chọn/tìm được. Hufuda Printer dùng driver PostScript của Windows và Ghostscript để tạo PDF.</p>
+<p>Bản vẽ AutoCAD, Revit... ra PDF giữ nguyên <b>nét vector</b> (phóng to không vỡ), chữ vẫn chọn/tìm được. Hufuda Printer dùng driver PostScript của Windows và Ghostscript để tạo PDF; có các khổ A4, A3, A2, A1.</p>
 <p>Biểu tượng PDF ở khay hệ thống (góc phải thanh Taskbar) cho biết Hufuda Printer đang chạy; chuột phải vào đó để mở file vừa lưu hoặc cài lại máy in.</p>
 <div class='tip'>Không thấy bảng Lưu PDF sau khi in? Mở <b>Office Pi</b> từ Start menu một lần, hoặc đăng xuất/đăng nhập lại Windows. Nếu không có máy in Hufuda Printer: bấm nút dưới đây (cần quyền Administrator).</div>
 <p><a class='btn' href='app:install-printer'>Cài / cài lại máy in ảo...</a></p>",

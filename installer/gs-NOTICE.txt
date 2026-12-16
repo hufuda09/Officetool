@@ -1,0 +1,11 @@
+Ghostscript 10.05.1 (gswin64c.exe, gsdll64.dll)
+Copyright (C) Artifex Software, Inc.
+
+Office Pi uses Ghostscript, unmodified, to convert print jobs of "Hufuda Printer" to PDF.
+Ghostscript is free software licensed under the GNU Affero General Public License v3
+(https://www.gnu.org/licenses/agpl-3.0.html). Its source code is available at
+https://github.com/ArtifexSoftware/ghostpdl and https://ghostscript.com/releases/.
+Office Pi source code: https://github.com/hufuda09/Officetool
+
+msvcp140.dll, vcruntime140.dll, vcruntime140_1.dll: Microsoft Visual C++ runtime,
+redistributed under the Microsoft Visual C++ Redistributable license.

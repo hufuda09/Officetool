@@ -8,18 +8,26 @@ using System.Windows.Forms;
 namespace OfficeToPdf
 {
     /// <summary>
-    /// "Hufuda Printer": a Windows printer that uses the built-in "Microsoft Print to PDF" driver
-    /// and writes every job to a fixed spool file. <see cref="PrinterAgent"/> picks the file up and
+    /// "Hufuda Printer": a Windows printer that writes every job to a fixed spool file.
+    /// With Ghostscript shipped (gs\gswin64c.exe) it uses Windows' built-in PostScript driver and the
+    /// agent converts job.ps to PDF, keeping lines and text as vectors. Otherwise it falls back to the
+    /// "Microsoft Print to PDF" driver, which turns some drawings (AutoCAD plots with transparent
+    /// images, merged lines) into a page of pictures. <see cref="PrinterAgent"/> picks the file up and
     /// asks where to save it. Installing/removing the printer needs administrator rights.
     /// </summary>
     internal static class VirtualPrinter
     {
         public const string PrinterName = "Hufuda Printer";
-        public const string DriverName = "Microsoft Print to PDF";
+        public const string PdfDriver = "Microsoft Print to PDF", PsDriver = "Microsoft PS Class Driver";
+        public static readonly string GsExe = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "gs", "gswin64c.exe");
+        /// <summary>True when jobs go through PostScript + Ghostscript (vector PDF).</summary>
+        public static bool UsePostScript => Environment.Is64BitOperatingSystem && File.Exists(GsExe);
+        public static string DriverName => UsePostScript ? PsDriver : PdfDriver;
         public static readonly string RootDir = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "HufudaPrinter");
         public static readonly string SpoolDir = Path.Combine(RootDir, "spool");
-        public static readonly string SpoolFile = Path.Combine(SpoolDir, "job.pdf");
+        public static readonly string SpoolPdf = Path.Combine(SpoolDir, "job.pdf"), SpoolPs = Path.Combine(SpoolDir, "job.ps");
+        public static string SpoolFile => UsePostScript ? SpoolPs : SpoolPdf;
 
         public static bool IsAdmin()
         {
@@ -63,10 +71,13 @@ namespace OfficeToPdf
         private static string InstallScript() => $@"
 $ErrorActionPreference = 'Stop'
 $root = {Q(RootDir)}; $dir = {Q(SpoolDir)}; $port = {Q(SpoolFile)}
-$name = {Q(PrinterName)}; $driver = {Q(DriverName)}
+$name = {Q(PrinterName)}; $driver = {Q(DriverName)}; $ps = {(UsePostScript ? "$true" : "$false")}
 New-Item -ItemType Directory -Force -Path $dir | Out-Null
 # Users (S-1-5-32-545) may move/delete the PDFs written by the spooler
 & icacls $root /grant '*S-1-5-32-545:(OI)(CI)M' /T /Q | Out-Null
+if ($ps -and -not (Get-PrinterDriver -Name $driver -ErrorAction SilentlyContinue)) {{
+  try {{ Add-PrinterDriver -Name $driver }} catch {{ throw 'Không cài được driver ""Microsoft PS Class Driver"" của Windows: ' + $_.Exception.Message }}
+}}
 if (-not (Get-PrinterDriver -Name $driver -ErrorAction SilentlyContinue)) {{
   try {{ Enable-WindowsOptionalFeature -Online -FeatureName 'Printing-PrintToPDFServices-Features' -All -NoRestart | Out-Null }} catch {{ }}
   if (-not (Get-PrinterDriver -Name $driver -ErrorAction SilentlyContinue)) {{
@@ -75,20 +86,24 @@ if (-not (Get-PrinterDriver -Name $driver -ErrorAction SilentlyContinue)) {{
 }}
 if (-not (Get-PrinterPort -Name $port -ErrorAction SilentlyContinue)) {{ Add-PrinterPort -Name $port }}
 if (Get-Printer -Name $name -ErrorAction SilentlyContinue) {{
+  Get-PrintJob -PrinterName $name -ErrorAction SilentlyContinue | Remove-PrintJob -ErrorAction SilentlyContinue
   Set-Printer -Name $name -DriverName $driver -PortName $port
 }} else {{
   Add-Printer -Name $name -DriverName $driver -PortName $port
 }}
+# drop the other spool port left by an older version
+foreach ($p in @({Q(SpoolPdf)}, {Q(SpoolPs)})) {{ if ($p -ne $port) {{ Remove-PrinterPort -Name $p -ErrorAction SilentlyContinue }} }}
 'OK'
 ";
 
         private static string RemoveScript() => $@"
 $ErrorActionPreference = 'Continue'
-$port = {Q(SpoolFile)}; $name = {Q(PrinterName)}
+$name = {Q(PrinterName)}
 Get-PrintJob -PrinterName $name -ErrorAction SilentlyContinue | Remove-PrintJob -ErrorAction SilentlyContinue
 Remove-Printer -Name $name -ErrorAction SilentlyContinue
 Start-Sleep -Milliseconds 500
-Remove-PrinterPort -Name $port -ErrorAction SilentlyContinue
+Remove-PrinterPort -Name {Q(SpoolPdf)} -ErrorAction SilentlyContinue
+Remove-PrinterPort -Name {Q(SpoolPs)} -ErrorAction SilentlyContinue
 Remove-Item -Recurse -Force {Q(RootDir)} -ErrorAction SilentlyContinue
 'OK'
 ";

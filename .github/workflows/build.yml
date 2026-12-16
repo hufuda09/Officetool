@@ -15,11 +15,12 @@ jobs:
         with:
           dotnet-version: '8.0.x'
       - name: Install NSIS
-        run: sudo apt-get update && sudo apt-get install -y nsis
+        run: sudo apt-get update && sudo apt-get install -y nsis p7zip-full
       - name: Build
         run: |
           dotnet build src/OfficeToPdf/OfficeToPdf.csproj -c Release -o build/OfficeToPdf
           dotnet build src/OfficePdfAddin/OfficePdfAddin.csproj -c Release -o build/OfficePdfAddin
+          bash installer/fetch-gs.sh
       - name: Installer
         run: mkdir -p dist && makensis installer/OfficeToPdf.nsi
       - uses: actions/upload-artifact@v4

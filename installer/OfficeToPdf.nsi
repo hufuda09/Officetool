@@ -8,7 +8,7 @@ RequestExecutionLevel user
 
 !define APPNAME   "Office Pi"
 !ifndef VERSION
-  !define VERSION "2.4.0"
+  !define VERSION "2.5.0"
 !endif
 !define CLSID     "{CCE93035-63DF-4C6E-AA2E-695D0944A668}"
 !define PROGID    "OfficeToPdf.Addin"
@@ -182,6 +182,11 @@ Section "Office Pi (bắt buộc)" SecMain
   File "..\build\OfficeToPdf\x64\pdfium.dll"
   SetOutPath "$INSTDIR\x86"
   File "..\build\OfficeToPdf\x86\pdfium.dll"
+  ; Ghostscript: Hufuda Printer PostScript jobs -> vector PDF (64-bit Windows only)
+  ${If} ${RunningX64}
+    SetOutPath "$INSTDIR\gs"
+    File "..\build\gs\*.*"
+  ${EndIf}
   SetOutPath "$INSTDIR"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
 
@@ -273,6 +278,8 @@ Section "Uninstall"
   Delete "$INSTDIR\x86\pdfium.dll"
   RMDir "$INSTDIR\x64"
   RMDir "$INSTDIR\x86"
+  Delete "$INSTDIR\gs\*.*"
+  RMDir "$INSTDIR\gs"
   RMDir "$INSTDIR"
   System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'
 SectionEnd

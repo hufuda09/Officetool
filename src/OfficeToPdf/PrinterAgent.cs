@@ -24,8 +24,10 @@ namespace OfficeToPdf
         private readonly HashSet<int> _seenJobs = new HashSet<int>();
         private readonly Queue<(string file, string name)> _pending = new Queue<(string, string)>();
         private bool _jobApiBroken;
-        private long _lastSize = -1;
-        private DateTime _lastWrite;
+        private readonly Dictionary<string, (long size, DateTime write)> _spoolSeen = new Dictionary<string, (long, DateTime)>();
+        // PDFs converted from PostScript on a worker thread, waiting to be shown (path, job name, error).
+        private readonly System.Collections.Concurrent.ConcurrentQueue<(string file, string name, string error)> _converted =
+            new System.Collections.Concurrent.ConcurrentQueue<(string, string, string)>();
         private bool _showing;
         private string _lastSaved;
         private readonly string _inbox = Path.Combine(
@@ -53,6 +55,8 @@ namespace OfficeToPdf
             {
                 foreach (var f in Directory.GetFiles(_inbox, "*.pdf").OrderBy(File.GetCreationTime))
                     _pending.Enqueue((f, null));
+                foreach (var f in Directory.GetFiles(_inbox, "*.ps").OrderBy(File.GetCreationTime))
+                    Convert(f, null);
             }
             catch { }
 
@@ -76,7 +80,13 @@ namespace OfficeToPdf
         private void Tick()
         {
             SafePollJobNames();
-            PollSpoolFile();
+            PollSpoolFile(VirtualPrinter.SpoolPdf);
+            PollSpoolFile(VirtualPrinter.SpoolPs);
+            while (_converted.TryDequeue(out var c))
+            {
+                if (c.error == null) _pending.Enqueue((c.file, c.name));
+                else ErrorBox.Show(null, "Chuyển bản in sang PDF (" + VirtualPrinter.PrinterName + ")", c.error);
+            }
             if (!_showing && _pending.Count > 0)
             {
                 _showing = true;
@@ -106,30 +116,44 @@ namespace OfficeToPdf
             catch { /* printer not installed or spooler busy */ }
         }
 
-        /// <summary>Moves the finished spool file into the inbox.</summary>
-        private void PollSpoolFile()
+        /// <summary>Moves a finished spool file (job.pdf or job.ps) into the inbox.</summary>
+        private void PollSpoolFile(string spool)
         {
             try
             {
-                var fi = new FileInfo(VirtualPrinter.SpoolFile);
-                if (!fi.Exists || fi.Length == 0) { _lastSize = -1; return; }
-                if (fi.Length != _lastSize || fi.LastWriteTimeUtc != _lastWrite)
+                var fi = new FileInfo(spool);
+                if (!fi.Exists || fi.Length == 0) { _spoolSeen.Remove(spool); return; }
+                if (!_spoolSeen.TryGetValue(spool, out var seen) || fi.Length != seen.size || fi.LastWriteTimeUtc != seen.write)
                 {
-                    _lastSize = fi.Length; _lastWrite = fi.LastWriteTimeUtc;
+                    _spoolSeen[spool] = (fi.Length, fi.LastWriteTimeUtc);
                     return; // still growing - wait for the next tick
                 }
                 // Must be finished: the spooler releases the file at the end of the job.
                 using (File.Open(fi.FullName, FileMode.Open, FileAccess.ReadWrite, FileShare.None)) { }
-                string target = Path.Combine(_inbox, DateTime.Now.ToString("yyyyMMdd_HHmmss_fff") + ".pdf");
+                string target = Path.Combine(_inbox, DateTime.Now.ToString("yyyyMMdd_HHmmss_fff") + Path.GetExtension(spool));
                 try { File.Move(fi.FullName, target); }
                 catch { File.Copy(fi.FullName, target, true); File.Delete(fi.FullName); }
-                _lastSize = -1;
+                _spoolSeen.Remove(spool);
                 SafePollJobNames();
                 string name = _jobNames.Count > 0 ? _jobNames.Dequeue() : null;
-                _pending.Enqueue((target, name));
+                if (target.EndsWith(".ps", StringComparison.OrdinalIgnoreCase)) Convert(target, name);
+                else _pending.Enqueue((target, name));
             }
             catch (IOException) { /* still being written */ }
             catch (UnauthorizedAccessException) { }
+        }
+
+        /// <summary>PostScript -> vector PDF with Ghostscript, on a worker thread.</summary>
+        private void Convert(string ps, string name)
+        {
+            _tray.ShowBalloonTip(2000, VirtualPrinter.PrinterName, "Đang tạo file PDF...", ToolTipIcon.Info);
+            new System.Threading.Thread(() =>
+            {
+                string pdf = Path.ChangeExtension(ps, ".pdf");
+                string error = Ghostscript.PsToPdf(ps, pdf);
+                if (error == null) { try { File.Delete(ps); } catch { } }
+                _converted.Enqueue((pdf, name, error));
+            }) { IsBackground = true, Name = "ps2pdf" }.Start();
         }
 
         private void ShowSave(string file, string jobName)
@@ -314,6 +338,40 @@ namespace OfficeToPdf
                     j.Dispose();
                 }
             }
+        }
+    }
+
+    /// <summary>Runs the bundled Ghostscript (gs\gswin64c.exe) to turn the PostScript print job into a PDF.</summary>
+    internal static class Ghostscript
+    {
+        /// <summary>Returns null on success, else an error text for ErrorBox.</summary>
+        public static string PsToPdf(string ps, string pdf)
+        {
+            string exe = VirtualPrinter.GsExe;
+            if (!File.Exists(exe)) return "Không tìm thấy Ghostscript: " + exe + "\r\nAnh cài lại Office Pi.";
+            string args = "-q -dNOPAUSE -dBATCH -dSAFER -sDEVICE=pdfwrite -dCompatibilityLevel=1.7 -dPDFSETTINGS=/prepress " +
+                          "-dAutoRotatePages=/None -dDetectDuplicateImages=true -sOutputFile=\"" + pdf + "\" \"" + ps + "\"";
+            var psi = new ProcessStartInfo(exe, args)
+            {
+                UseShellExecute = false, CreateNoWindow = true,
+                RedirectStandardOutput = true, RedirectStandardError = true,
+                WorkingDirectory = Path.GetDirectoryName(exe)
+            };
+            try
+            {
+                using (var p = Process.Start(psi))
+                {
+                    var err = p.StandardError.ReadToEndAsync();
+                    string outp = p.StandardOutput.ReadToEnd();
+                    if (!p.WaitForExit(10 * 60 * 1000)) { try { p.Kill(); } catch { } return "Ghostscript chạy quá 10 phút, đã dừng.\r\nFile bản in: " + ps; }
+                    string log = (err.Result + "\n" + outp).Trim();
+                    if (p.ExitCode == 0 && File.Exists(pdf) && new FileInfo(pdf).Length > 0) return null;
+                    AppLog.Write($"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] Ghostscript lỗi {p.ExitCode}: {log}");
+                    if (log.Length > 1500) log = log.Substring(log.Length - 1500);
+                    return "Ghostscript không chuyển được bản in sang PDF (mã " + p.ExitCode + ").\r\n" + log + "\r\n\r\nFile bản in vẫn ở: " + ps;
+                }
+            }
+            catch (Exception ex) { return "Không chạy được Ghostscript: " + ex.Message; }
         }
     }
 }
